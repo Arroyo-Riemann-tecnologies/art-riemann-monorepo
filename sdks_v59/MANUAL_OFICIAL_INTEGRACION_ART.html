@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">
+    <title>ART SpA | Manual Oficial de Integración de Infraestructura B2B (GAP-32 V5.9)</title>
+    <style>
+        body { background: #0A0E17; color: #E5E7EB; font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 40px; line-height: 1.65; }
+        .container { max-width: 1260px; margin: 0 auto; background: #111827; border: 1px solid #374151; padding: 50px; box-shadow: 0 10px 35px rgba(0,0,0,0.65); }
+        h1 { color: #F9FAFB; font-size: 25px; text-transform: uppercase; letter-spacing: 1.3px; border-bottom: 1px solid #4B5563; padding-bottom: 15px; margin-top: 0; }
+        h2 { background: #1F2937; color: #F3F4F6; padding: 12px 16px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; margin-top: 48px; font-weight: 600; border-left: 4px solid #3B82F6; }
+        h2.gold { border-left-color: #D4AF37; }
+        h3 { color: #60A5FA; font-size: 15px; margin-top: 34px; padding-bottom: 6px; border-bottom: 1px solid #1F2937; font-weight: 600; }
+        p, li { font-size: 14px; color: #D1D5DB; }
+        ul { padding-left: 20px; }
+        li { margin-bottom: 10px; }
+        .badge-row { margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 8px; }
+        .badge { background: #1D4ED8; color: #FFFFFF; padding: 6px 14px; font-weight: 600; font-size: 11px; display: inline-block; letter-spacing: 1px; border-radius: 4px; }
+        .badge-gold { background: #78350F; color: #FDE68A; border: 1px solid #D4AF37; }
+        .badge-green { background: #064E3B; color: #A7F3D0; border: 1px solid #10B981; }
+        .code-box { background: #05070B; border: 1px solid #1F2937; border-left: 3px solid #10B981; color: #A7F3D0; padding: 18px; font-size: 12.5px; font-family: 'Courier New', Courier, monospace; overflow-x: auto; margin: 14px 0; white-space: pre; line-height: 1.5; }
+        .command { color: #34D399; font-weight: bold; }
+        .comment { color: #6B7280; }
+        .warning { color: #F87171; font-weight: 600; }
+        .spec-label { color: #93C5FD; font-weight: 600; }
+        .gold-label { color: #FCD34D; font-weight: 600; }
+        table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 13px; }
+        th { background: #1F2937; color: #F9FAFB; text-align: left; padding: 13px 14px; border: 1px solid #374151; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
+        td { padding: 13px 14px; border: 1px solid #374151; color: #D1D5DB; vertical-align: top; }
+        code { background: #1F2937; color: #93C5FD; padding: 2px 6px; border-radius: 3px; font-family: 'Courier New', Courier, monospace; font-size: 12.5px; }
+        .status-200 { color: #10B981; font-weight: bold; }
+        .status-401 { color: #FBBF24; font-weight: bold; }
+        .status-423 { color: #F59E0B; font-weight: bold; }
+        .status-444 { color: #EF4444; font-weight: bold; }
+        .protocol-list { background: #1F2937; padding: 24px 26px; border-radius: 6px; margin: 20px 0; border: 1px solid #374151; }
+        .callout-gold { background: #171923; border: 1px solid #B45309; border-left: 4px solid #D4AF37; padding: 18px 22px; border-radius: 4px; margin: 22px 0; }
+        .native-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; margin: 24px 0; }
+        .native-card { background: #0B1120; border: 1px solid #374151; border-top: 3px solid #D4AF37; border-radius: 6px; padding: 22px; }
+        .native-card h4 { margin: 0 0 10px 0; color: #FDE68A; font-size: 14.5px; text-transform: uppercase; letter-spacing: 0.8px; }
+        .native-card .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 3px; background: #1E3A8A; color: #BFDBFE; margin-bottom: 12px; }
+        .native-card ul { margin: 10px 0 0 0; padding-left: 18px; }
+        .native-card li { font-size: 13px; margin-bottom: 7px; }
+        footer { margin-top: 60px; border-top: 1px solid #374151; padding-top: 25px; font-size: 11px; color: #9CA3AF; text-align: center; letter-spacing: 0.5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Arroyo Riemann Technologies SpA</h1>
+        <div class="badge-row">
+            <span class="badge">MANUAL OFICIAL DE INTEGRACIÓN B2B Y ESPECIFICACIÓN TÉCNICA GAP-32 (V5.9 FINAL)</span>
+            <span class="badge badge-gold">SPONGE-1024 • XMSS-D1024 • BLOK AEAD • SEAL R58A</span>
+            <span class="badge badge-green">TIEMPO CONSTANTE O(1) • ZERO-PLAINTEXT • ANTI-QDAY</span>
+        </div>
+
+        <p>Este documento establece la especificación oficial para integrar sistemas corporativos, bancarios, energéticos y de defensa con la infraestructura post-cuántica de <strong>Capa Cero (GAP-32 V5.9)</strong> de <strong>Arroyo Riemann Technologies SpA (ART SpA)</strong>. La capa criptográfica soberana opera <strong>sin algoritmos comerciales</strong> (cero AES, SHA-2/SHA-3, RSA, ECDSA, ML-KEM o ML-DSA en firmas, códigos de autenticación, evolución de sesión o cifrado de bloques), ejecutando todas las primitivas en <strong>tiempo constante &#x1D4AA;(1)</strong>.</p>
+
+        <!-- ====================================================================== -->
+        <h2>1. Requisitos de Infraestructura Física, Onboarding Zero-Plaintext y Sistema Operativo</h2>
+        <!-- ====================================================================== -->
+        <p>Para garantizar el aislamiento de memoria, la integridad criptográfica y el determinismo temporal exigidos por GAP-32 V5.9, los sistemas clientes deben cumplir las siguientes especificaciones operativas:</p>
+        <div class="protocol-list">
+            <ul>
+                <li><span class="warning">Onboarding Cero-Texto-Plano (Sobres Cifrados <code>ART-AEAD-V59</code>):</span> Tras aprobarse el Clearance institucional B2B, su credencial corporativa de 256 bits (64 caracteres hexadecimales) se emite sellada dentro de un sobre autenticado <code>ART-AEAD-V59:&lt;HEX&gt;</code> cifrado con <strong>Sponge-1024 AEAD</strong>. El código de apertura se entrega exclusivamente por un canal verificado fuera de banda (voz/mensajería cifrada) y nunca transita por correo electrónico. Los 8 SDKs incluyen la función nativa <code>abrir_sobre_credencial_aead(...)</code> / <code>AbrirSobreCredencialAEAD(...)</code> para desencapsular la credencial directamente en un búfer mutable en RAM sin escribirla en disco.</li>
+                <li><span class="warning">Autotest Criptográfico Obligatorio al Arranque (POST Fail-Closed):</span> Al instanciar cualquiera de los 8 SDKs, el módulo ejecuta automáticamente un POST real en memoria verificando: (a) difusión avalancha SAC sobre <code>Esponja-1024</code> dentro de cotas estrictas, (b) inmunidad frente a colisiones XOR en cargas superiores a <code>4,095 bytes</code>, y (c) sellado, apertura y rechazo de manipulación de 1 bit en el envoltorio <code>AEAD R58A</code>. Si el entorno o el binario presenta anomalías, la instanciación se aborta en modo <i>Fail-Closed</i>.</li>
+                <li><span class="warning">Sincronización Temporal Determinista (Protocolo Chronos):</span> El nodo cliente debe calibrar el desfase temporal respecto al gateway de ART SpA invocando <code>calibrar_reloj_chronos()</code> al iniciar (compensación de latencia <code>RTT/2</code> sobre la cabecera <code>X-Riemann-Chronos</code>). Toda transacción se evalúa dentro de una ventana estricta de tolerancia para mitigar ataques de repetición (<i>Replay Attacks</i>) y deriva de reloj. En cada respuesta <code>HTTP 200</code> el SDK recalibra pasivamente su reloj local con cota de sanidad.</li>
+                <li><span class="warning">Entropía Física y Anclaje Criptográfico de Hardware (Hardware Pinning / TPM 2.0):</span> El SDK combina contadores de alta resolución de procesador (<code>RDTSC</code> / nanosegundos monotónicos), el generador criptográfico del kernel y, cuando existe hardware dedicado, lecturas de <code>/dev/hwrng</code> y registros PCR de TPM 2.0 (<code>/dev/tpmrm0</code>, <code>/dev/tpm0</code> o <code>tbs.dll</code>). Tras el aprovisionamiento inicial, la credencial queda vinculada a su huella física (<code>X-GAP32-Hardware</code>) hasta el cupo contratado de <code>max_dispositivos</code>. Antes de calcular cada firma <code>X-GAP32-Signature</code>, el SDK verifica en tiempo constante la invariancia entre la huella en memoria y el sustrato físico real, neutralizando intentos de suplantación (<i>Hardware Spoofing</i>).</li>
+                <li><span class="warning">Estado Ratchet Sellado en AEAD (<code>R58A</code>) y Bloqueo de Paginación (<code>mlock</code> / <code>VirtualLock</code>):</span> En entornos Linux, el estado evolutivo se persiste en RAM compartida (<code>/dev/shm/art_cliente_&lt;tag_derivado&gt;.ram</code>) con permisos exclusivos de propietario (<code>0600</code>), apertura <code>O_NOFOLLOW</code> (anti-symlink), escritura atómica con <code>fsync</code> y reemplazo por proceso. En Windows se aloja en <code>%LOCALAPPDATA%\ART_SpA_State</code>. <strong>Desde V5.9 el archivo <code>.ram</code> jamás guarda bytes en claro:</strong> se cifra y autentica con <strong>Sponge-1024 AEAD (cabecera <code>R58A</code>)</strong> vinculado a su credencial y huella de hardware, detectando cualquier manipulación externa (<code>ratchet_tamper_detectado</code> / modo estricto <code>strict_shm</code>). Los búferes secretos en memoria utilizan <code>mlock()</code> (Linux), <code>VirtualLock()</code> (Windows) u Off-Heap <code>Arena</code> (Java 22) para impedir su volcado a Swap/Pagefile. En contenedores Docker añada <code>--cap-add=IPC_LOCK --shm-size=256m</code>.</li>
+                <li><span class="warning">Transporte TLS 1.3 Estricto, Multi-Pinning y Cotas Anti-Slowloris:</span> Los firewalls o proxies corporativos no deben interceptar ni sustituir certificados en <code>artriemann.com:443</code>. Los 8 SDKs exigen exclusivamente <code>TLSv1.3</code> con verificación de nombre de host, permiten fijar uno o múltiples pins de certificado separados por coma (<code>certPinHex</code>, para rotación sin interrupciones), aplican corte exacto de lectura por <code>Content-Length</code>/<code>chunked</code>, un <i>deadline</i> absoluto de pared de <code>60 segundos</code> y un techo de respuesta de <code>16 MB</code>.</li>
+            </ul>
+        </div>
+
+        <!-- ====================================================================== -->
+        <h2>2. Especificación Criptográfica de Tiempo Constante &#x1D4AA;(1) y Protocolo Dual V5.9</h2>
+        <!-- ====================================================================== -->
+        <p>Los 8 SDKs oficiales implementan en paridad bit-a-bit la especificación criptográfica <strong>GAP-32 V5.9</strong> bajo seis invariantes técnicas:</p>
+        <div class="protocol-list">
+            <ul>
+                <li><strong>Protocolo Dual <code>GAP32-V5</code> (Por Defecto) + <code>GAP32-V4</code> (Retrocompatible):</strong>
+                    <ul>
+                        <li><code>GAP32-V5</code> (cabecera <code>X-Riemann-Protocol: GAP32-V5</code>): Emplea la <strong>Esponja Diofántica-ARX de 1024 bits</strong> (estado interno de 16 palabras de 64 bits, tasa de 512 bits, capacidad de 512 bits, 24 rondas biyectivas con mezcla de columnas/diagonales y rotación de filas, separación de dominio <i>Keyed-First</i> con prefijos de longitud de 64 bits y relleno multi-tasa). El cómputo nivela la absorción a un mínimo constante de <strong>64 bloques (4,096 bytes)</strong> mediante permutaciones <i>dummy</i> de tiempo constante &#x1D4AA;(1), emitiendo un sello MAC soberano de 1024 bits (256 caracteres hexadecimales) completamente inmune a colisiones XOR sobre payloads masivos y a maleabilidad modular.</li>
+                        <li><code>GAP32-V4</code> (usado automáticamente en <code>/v1/audit</code> y disponible por <i>override</i> para compatibilidad con integraciones legadas): Evaluación modular de 1024 bits en tiempo constante (<code>powmod_sec</code>) sobre bloques fijos de <code>4096 B</code> (carga útil con plegado posicional), <code>256 B</code> (clave activa) y <code>64 B</code> (nonce Chronos).</li>
+                    </ul>
+                </li>
+                <li><strong>Encapsulamiento de Integridad Estructural (<code>X-Braid</code>):</strong> Toda solicitud <code>POST</code> con carga útil inyecta un identificador aleatorio de 16 caracteres hexadecimales (64 bits de entropía hardware/CSPRNG) simultáneamente en la cabecera HTTP <code>X-Braid</code> y en el cuerpo JSON (<code>{"X-Braid": "...", "payload": ...}</code>). El orquestador verifica la correspondencia en tiempo constante antes de procesar la carga.</li>
+                <li><strong>Atestación Mutua Servidor &rarr; Cliente (Fail-Closed):</strong> En cada respuesta <code>HTTP 200</code> proveniente de los 13 motores soberanos o primitivas V5.9, el SDK valida obligatoriamente que el servidor haya adjuntado la métrica espectral <code>X-Riemann-Krein-Metric: 0.50000000</code> y una firma hexadecimal válida <code>X-GAP32-Signature</code> (64 a 256 HEX). Si falta cualquiera de los sellos, el SDK rechaza la respuesta con <code>DISONANCIA_ATESTACION_SERVIDOR</code> y no avanza el Ratchet.</li>
+                <li><strong>Evolución Continua Anti-Rollback (Cryptographic Ratchet + <code>strict_ratchet</code>):</strong> Tras cada transacción validada, el servidor entrega un vector de mutación de 256 bits en <code>X-Riemann-Ratchet</code>. Ambas partes evolucionan la clave de sesión mediante <code>XOR</code> determinista, persisten el nuevo estado sellado en AEAD (<code>R58A</code>) e invalidan el estado previo en el servidor. Todos los SDKs serializan accesos concurrentes mediante mutex en memoria y bloqueos de archivo inter-proceso (<code>flock</code> / <code>LOCK_EX</code>). En credenciales contratadas con <code>strict_ratchet=True</code>, una vez completado el paso 1 se bloquea cualquier intento de retorno a la llave génesis sin autorización administrativa.</li>
+                <li><strong>Criptografía Asimétrica Post-Cuántica Verificable por Terceros (<code>XMSS-D1024</code> / <code>WOTS-D1024</code>) y <code>Blok AEAD</code>:</strong> La plataforma V5.9 incorpora firmas asimétricas basadas en árboles de Merkle sobre Esponja-1024 con control persistente anti-reuso de hojas OTS (evitando el compromiso clásico de esquemas stateful) y cifrado autenticado Encrypt-then-MAC encadenado a <code>hash_anterior</code> con rechazo <i>Fail-Closed</i> ante alteraciones de 1 bit.</li>
+                <li><strong>Borrado Físico Criptográfico (Zeroization + Wipe):</strong> Tras despachar cada trama TLS 1.3, todos los búferes temporales (llave, nonce, firma, estado hexadecimal, envoltura y bloques de trabajo) se sobrescriben con ceros mediante punteros volátiles, <code>memset</code>, <code>ZeroMemory</code> o <code>sodium_memzero</code>. Al invocar <code>destruir_llave()</code> / <code>Dispose()</code> / <code>close()</code>, el archivo <code>.ram</code> se sobrescribe físicamente con ceros + <code>fsync</code> antes de su eliminación definitiva.</li>
+            </ul>
+        </div>
+
+        <!-- ====================================================================== -->
+        <h2>3. Arquitectura de Orquestación, 13 Motores Soberanos y Primitivas V5.9</h2>
+        <!-- ====================================================================== -->
+        <p>Todo tráfico B2B ingresa a través de <strong>Riemann Art</strong> (Orquestador Perimetral Zero-Trust L7), que verifica firmas <code>GAP32-V5</code>/<code>V4</code>, frescura Chronos, integridad <code>X-Braid</code>, cuotas atómicas, hardware pinning y cláusulas <code>X-Riemann-Air-Gap</code>, enrutando hacia los <strong>13 Motores Soberanos de Capa Cero</strong> y las <strong>5 Primitivas V5.9</strong> ejecutados sobre aceleradores bare-metal en C/C++20:</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Motor / Primitiva</th>
+                    <th>Endpoint API</th>
+                    <th>Método SDK</th>
+                    <th>Función Técnica y Ámbito de Aplicación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>01</strong></td>
+                    <td><strong>Riemann Mat</strong></td>
+                    <td><code>POST /v1/oraculo</code></td>
+                    <td><code>Riemann_Mat(matriz, air_gap)</code></td>
+                    <td>Oráculo diofántico de estabilización espectral en aritmética decimal de alta precisión. Valida finitud y cotas de exponente en cliente/servidor y estabiliza la varianza residual en <code>&sigma;&sup2; = 0.50000000</code>.</td>
+                </tr>
+                <tr>
+                    <td><strong>02</strong></td>
+                    <td><strong>Riemann Cripto</strong></td>
+                    <td><code>POST /v1/cripto</code></td>
+                    <td><code>Riemann_Cripto(msg, air_gap)</code></td>
+                    <td>Motor post-cuántico de flujo con Criterio de Avalancha Estricto (SAC &approx; 50.0%) sobre Esponja-1024. Retorna estado operativo y vector <code>flujo_cifrado_hex</code> de 1024 bits.</td>
+                </tr>
+                <tr>
+                    <td><strong>03</strong></td>
+                    <td><strong>Riemann Vault</strong></td>
+                    <td><code>POST /v1/vault</code></td>
+                    <td><code>Riemann_Vault(b64, air_gap)</code></td>
+                    <td>Sellado y custodia criptográfica inmutable para documentos legales, binarios y activos digitales codificados en Base64.</td>
+                </tr>
+                <tr>
+                    <td><strong>04</strong></td>
+                    <td><strong>Riemann Blok</strong></td>
+                    <td><code>POST /v1/por</code></td>
+                    <td><code>Riemann_Blok(tx, air_gap)</code></td>
+                    <td>Consenso distribuido L1 mediante protocolo <i>Proof of Resonance</i> (PoR) en tiempo constante &#x1D4AA;(1) sin minería PoW.</td>
+                </tr>
+                <tr>
+                    <td><strong>05</strong></td>
+                    <td><strong>Riemann Vórtice</strong></td>
+                    <td><code>POST /v1/vortice</code></td>
+                    <td><code>Riemann_Vortice(b64, air_gap)</code></td>
+                    <td>Acelerador industrial de bloques masivos acoplado a entropía física de hardware (Hardware-XOR).</td>
+                </tr>
+                <tr>
+                    <td><strong>06</strong></td>
+                    <td><strong>Riemann Firm</strong></td>
+                    <td><code>POST /v1/firm</code></td>
+                    <td><code>Riemann_Firm(b64, air_gap)</code></td>
+                    <td>Certificación forense R-TRACE y sellado de integridad código-firma para infraestructura crítica, banca, defensa y SCADA.</td>
+                </tr>
+                <tr>
+                    <td><strong>07</strong></td>
+                    <td><strong>Riemann Fin</strong></td>
+                    <td><code>GET /v1/rng</code></td>
+                    <td><code>Riemann_Fin(air_gap)</code></td>
+                    <td>Entropía física verdadera (TRNG / EaaS) blanqueada con Esponja-1024 (vector <code>entropia_hex</code> de 1024 bits) para prevención de replay en redes SWIFT / ISO-20022.</td>
+                </tr>
+                <tr>
+                    <td><strong>08</strong></td>
+                    <td><strong>Riemann Signature</strong></td>
+                    <td><code>POST /v1/diofantica</code></td>
+                    <td><code>Riemann_Signature(semilla, air_gap)</code></td>
+                    <td>Generación de coordenadas diofánticas post-cuánticas de 1024 bits inmunes a reducción de retículos (LLL) y algoritmo de Shor.</td>
+                </tr>
+                <tr>
+                    <td><strong>09</strong></td>
+                    <td><strong>Riemann Spectra</strong></td>
+                    <td><code>POST /v1/spectra</code></td>
+                    <td><code>Riemann_Spectra(trama, air_gap)</code></td>
+                    <td>Ofuscación topológica y blindaje de metadatos de transporte para tramas de telecomunicaciones y enlaces críticos.</td>
+                </tr>
+                <tr>
+                    <td><strong>10</strong></td>
+                    <td><strong>Riemann Chronos</strong></td>
+                    <td><code>POST /v1/chronos</code></td>
+                    <td><code>Riemann_Chronos(nodo, air_gap)</code></td>
+                    <td>Sincronización temporal criptográfica autónoma independiente de servidores NTP externos vulnerables a spoofing.</td>
+                </tr>
+                <tr>
+                    <td><strong>11</strong></td>
+                    <td><strong>Riemann ZK</strong></td>
+                    <td><code>POST /v1/zk_audit</code></td>
+                    <td><code>Riemann_ZK(cipher, air_gap)</code></td>
+                    <td>Auditoría de presupuesto de ruido homomórfico y validación de pruebas de conocimiento cero (Zero-Knowledge) sin descifrado en RAM.</td>
+                </tr>
+                <tr>
+                    <td><strong>12</strong></td>
+                    <td><strong>Riemann Nexus</strong></td>
+                    <td><code>POST /v1/nexus</code></td>
+                    <td><code>Riemann_Nexus(telemetria_bio, air_gap)</code></td>
+                    <td>Sincronización bio-estructural y estabilización de señales de telemetría médica y neuro-interfaces de alta sensibilidad.</td>
+                </tr>
+                <tr>
+                    <td><strong>13</strong></td>
+                    <td><strong>Riemann Supra</strong></td>
+                    <td><code>POST /v1/supra</code></td>
+                    <td><code>Riemann_Supra(air_gap)</code></td>
+                    <td>Evaluación espectral de fase para optimización energética y modelos de conducción de disipación mínima en &#x1D4AA;(1).</td>
+                </tr>
+                <tr>
+                    <td><strong>PQ-1</strong></td>
+                    <td><strong>XMSS / WOTS-D1024 Keygen</strong></td>
+                    <td><code>POST /v1/pq/keygen</code></td>
+                    <td><code>PQ_Keygen(modo, altura)</code></td>
+                    <td>Generación de par de llaves asimétricas post-cuánticas basadas exclusivamente en Esponja-1024 (sin RSA/ECDSA/retículos).</td>
+                </tr>
+                <tr>
+                    <td><strong>PQ-2</strong></td>
+                    <td><strong>XMSS / WOTS-D1024 Sign</strong></td>
+                    <td><code>POST /v1/pq/sign</code></td>
+                    <td><code>PQ_Sign(msg, priv, pub, modo, leaf)</code></td>
+                    <td>Firma digital asimétrica con índice automático/explícito y registro persistente anti-reutilización de hojas OTS.</td>
+                </tr>
+                <tr>
+                    <td><strong>PQ-3</strong></td>
+                    <td><strong>XMSS / WOTS-D1024 Verify</strong></td>
+                    <td><code>POST /v1/pq/verify</code></td>
+                    <td><code>PQ_Verify(msg, firma, pub, modo)</code></td>
+                    <td>Verificación pública independiente por terceros en tiempo constante sobre la raíz Merkle <code>public_key</code>.</td>
+                </tr>
+                <tr>
+                    <td><strong>AE-1</strong></td>
+                    <td><strong>Blok Cifrar AEAD</strong></td>
+                    <td><code>POST /v1/blok/cifrar</code></td>
+                    <td><code>Blok_Cifrar(datos, hash_prev)</code></td>
+                    <td>Cifrado autenticado Encrypt-then-MAC sobre Esponja-1024 encadenado a <code>hash_anterior</code> para ledgers y custodia cifrada.</td>
+                </tr>
+                <tr>
+                    <td><strong>AE-2</strong></td>
+                    <td><strong>Blok Descifrar AEAD</strong></td>
+                    <td><code>POST /v1/blok/descifrar_aead</code></td>
+                    <td><code>Blok_Descifrar_AEAD(ct, sello, prev)</code></td>
+                    <td>Validación de etiqueta MAC en tiempo constante Fail-Closed previa al descifrado; aborta ante alteraciones de 1 bit.</td>
+                </tr>
+                <tr>
+                    <td><strong>--</strong></td>
+                    <td><strong>Auditoría de Cuota</strong></td>
+                    <td><code>GET /v1/audit</code></td>
+                    <td><code>Auditoria()</code></td>
+                    <td>Consulta de telemetría de cuenta: hashes consumidos, cuota contratada, saldo disponible y sincronización Chronos (autenticación estática).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- ====================================================================== -->
+        <h2 class="gold">4. Suite de Binarios Nativos C++20 (Nodo L1, Billetera CLI y Defensa SCADA)</h2>
+        <!-- ====================================================================== -->
+        <p>Para instituciones financieras, consorcios industriales, operadores eléctricos y despliegues en redes aisladas (<strong>Air-Gap</strong>) que requieren operar sin intérpretes ni dependencias de alto nivel, ART SpA licencia tres binarios nativos compilados en <strong>C++20 / GMP / OpenSSL</strong> con endurecimiento directo de Kernel Linux:</p>
+
+        <div class="native-grid">
+            <div class="native-card">
+                <span class="tag">CAPA L1 • CONSENSO DISTRIBUIDO</span>
+                <h4>[A] Nodo Soberano L1 (<code>riemann_l1_core</code>)</h4>
+                <p>Motor de consenso distribuido de baja latencia basado en <strong>Proof of Resonance (PoR)</strong>, diseñado para reemplazar esquemas PoW/PoS tradicionales por validación espectral determinista.</p>
+                <ul>
+                    <li><span class="gold-label">Invariante Espectral de Krein:</span> Evalúa cada trama entrante exigiendo resonancia exacta (<code>&sigma;&sup2; = 0.50000000</code>) antes de admitir consenso.</li>
+                    <li><span class="gold-label">Gossip Autenticado y Hipercubo L1:</span> Enlace P2P con sellado <code>GAP32-HIPERCUBO</code> sobre Esponja-1024, envoltura <code>X-Braid</code> obligatoria y propagación determinista entre pares autorizados.</li>
+                    <li><span class="gold-label">Chronos RDTSC &amp; R-TRACE Binario:</span> Sincronización de reloj basada en contadores físicos de CPU y auto-atestación forense R-TRACE del propio binario ELF en ejecución.</li>
+                    <li><span class="gold-label">Despliegue Empresarial:</span> Consorcios interbancarios, cámaras de compensación, registros estatales y redes privadas Air-Gap con telemetría local vía IPC/TCP loopback.</li>
+                </ul>
+            </div>
+
+            <div class="native-card">
+                <span class="tag">TESORERÍA &amp; DEVSECOPS • ZERO-INTERPRETER</span>
+                <h4>[B] Billetera Soberana CLI (<code>riemann_wallet</code>)</h4>
+                <p>Cliente nativo bare-metal de línea de comandos para operación de tesorería institucional, firma automatizada de lotes y custodia criptográfica sin runtime Python/JVM/Node.</p>
+                <ul>
+                    <li><span class="gold-label">Blindaje de Kernel Activo:</span> Ejecuta con <code>mlock()</code> sobre claves, <code>RLIMIT_CORE = 0</code>, <code>PR_SET_DUMPABLE = 0</code>, bloqueo <code>PR_SET_PTRACER = 0</code> (anti-GDB/strace) y mitigación de ejecución especulativa.</li>
+                    <li><span class="gold-label">Firma Local en Tiempo Constante:</span> Aritmética <code>mpz_powm_sec</code> (GMP) + Esponja-1024 nivelada a 64 bloques, compartiendo el formato de estado Ratchet AEAD (<code>R58A</code>) con los 8 SDKs.</li>
+                    <li><span class="gold-label">Cobertura Operativa Total:</span> Permite invocar desde consola los 13 motores soberanos, emisión/verificación asimétrica <code>XMSS-D1024</code>, cifrado autenticado <code>Blok AEAD</code> y apertura de sobres <code>ART-AEAD-V59</code>.</li>
+                    <li><span class="gold-label">Despliegue Empresarial:</span> Servidores de tesorería SWIFT/ISO-20022, pipelines CI/CD firmados y estaciones de operación de alta seguridad.</li>
+                </ul>
+            </div>
+
+            <div class="native-card">
+                <span class="tag">INFRAESTRUCTURA CRÍTICA OT / DEFENSA</span>
+                <h4>[C] Interceptor Kernel SCADA (<code>art_scada_daemon</code>)</h4>
+                <p>Demonio residente de integridad preventiva para subestaciones eléctricas, ductos energéticos, minería autónoma, telecomunicaciones y nodos de control industrial (OT/SCADA).</p>
+                <ul>
+                    <li><span class="gold-label">Verificación R-TRACE Pre-Ejecución:</span> Antes de lanzar cualquier binario o controlador PLC/HMI autorizado, valida su huella criptográfica forense contra el manifiesto sellado con Esponja-1024.</li>
+                    <li><span class="gold-label">Ejecución Atómica Anti-TOCTOU (<code>fexecve</code>):</span> Abre el descriptor de archivo verificado en modo solo lectura y lo ejecuta directamente desde su descriptor en memoria, impidiendo reemplazos de archivo en disco entre verificación y ejecución.</li>
+                    <li><span class="gold-label">Confinamiento de Syscalls (<code>seccomp-bpf</code>):</span> Restringe estrictamente las llamadas al sistema permitidas y activa <code>PR_SET_NO_NEW_PRIVS = 1</code>, bloqueando escalamiento de privilegios y cargas maliciosas inyectadas.</li>
+                    <li><span class="gold-label">Despliegue Empresarial:</span> Protección de firmware y ejecutables críticos en estaciones remotas con o sin conectividad a Internet.</li>
+                </ul>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Componente del Ecosistema</th>
+                    <th>Formato de Entrega</th>
+                    <th>Capa de Ejecución</th>
+                    <th>Escenario Recomendado</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Suite de 8 SDKs B2B (V5.9)</strong></td>
+                    <td>Código fuente auditable (<code>riemann_b2b_sdk.zip</code>)</td>
+                    <td>Aplicaciones corporativas (Python, Node, Go, Rust, C++, C#, Java, PHP)</td>
+                    <td>Integración directa en core bancario, pasarelas de pago, ERP, microservicios HFT y APIs corporativas.</td>
+                </tr>
+                <tr>
+                    <td><strong><code>riemann_wallet</code></strong></td>
+                    <td>Binario nativo C++20 (licencia corporativa)</td>
+                    <td>Estaciones de tesorería / servidores Linux blindados</td>
+                    <td>Custodia de claves, firma XMSS-D1024, sellado Blok AEAD y automatización sin intérpretes.</td>
+                </tr>
+                <tr>
+                    <td><strong><code>riemann_l1_core</code></strong></td>
+                    <td>Binario nativo C++20 (licencia de nodo L1)</td>
+                    <td>Clústeres privados / consorcios / redes Air-Gap</td>
+                    <td>Consenso distribuido <i>Proof of Resonance</i> (&sigma;&sup2; = 0.5) y libro mayor soberano auditable.</td>
+                </tr>
+                <tr>
+                    <td><strong><code>art_scada_daemon</code></strong></td>
+                    <td>Binario nativo C++20 (licencia OT/SCADA)</td>
+                    <td>Subestaciones eléctricas, plantas industriales y nodos de defensa</td>
+                    <td>Bloqueo preventivo de binarios alterados/malware mediante R-TRACE + <code>fexecve</code> + <code>seccomp-bpf</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="callout-gold">
+            <span class="gold-label">POLÍTICA DE PROVISIONAMIENTO DE BINARIOS NATIVOS:</span> Los binarios bare-metal (<code>riemann_l1_core</code>, <code>riemann_wallet</code> y <code>art_scada_daemon</code>) se compilan y sellan con firma R-TRACE específica por cliente corporativo bajo contrato NDA y Clearance aprobado. Su distribución no se incluye en el paquete genérico de evaluación SDK.
+        </div>
+
+        <!-- ====================================================================== -->
+        <h2>5. Guías de Instalación, Compilación y Ejecución por Lenguaje (8 SDKs V5.9)</h2>
+        <!-- ====================================================================== -->
+        <p>Los 8 SDKs del paquete oficial <code>riemann_b2b_sdk.zip</code> comparten paridad criptográfica exacta bit-a-bit en <code>GAP32-V5</code> (Esponja-1024), <code>GAP32-V4</code>, sellado AEAD <code>R58A</code> y apertura de sobres <code>ART-AEAD-V59</code>. Todos los ejemplos muestran tanto la carga directa como la apertura opcional de sobres AEAD.</p>
+
+        <!-- 01 PYTHON -->
+        <h3>[01] Python 3.10+ — <code>riemann_sdk.py</code> (Analítica, Oráculos y Sistemas SCADA)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Requiere cabeceras de desarrollo de la librería multiprecisión GNU (<code>GMP</code>) y los paquetes Python <code>gmpy2</code> (aritmética multiprecisión en C con <code>powmod_sec</code> en tiempo constante) y <code>orjson</code> (serialización binaria determinista en Rust). En contenedores Docker, agregue <code>--cap-add=IPC_LOCK --shm-size=256m</code>.</p>
+        <div class="code-box"><span class="comment"># 1. Instalación de librerías de sistema (Debian / Ubuntu / RHEL):</span>
+<span class="command">sudo apt-get update &amp;&amp; sudo apt-get install -y python3-dev python3-pip libgmp-dev libmpfr-dev libmpc-dev build-essential</span>
+
+<span class="comment"># 2. Instalación de paquetes Python obligatorios:</span>
+<span class="command">pip install gmpy2 orjson</span>
+
+<span class="comment"># 3. Ejecución del script de integración:</span>
+<span class="command">python3 cliente_art.py</span></div>
+        <div class="code-box"><span class="comment"># Ejemplo de implementación completo V5.9 (cliente_art.py):</span>
+import orjson
+from riemann_sdk import RiemannSDK, abrir_sobre_credencial_aead
+
+<span class="comment"># Opción A (Recomendada Zero-Plaintext): abrir sobre ART-AEAD-V59 con el código fuera de banda</span>
+<span class="comment"># credencial = abrir_sobre_credencial_aead("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION")</span>
+
+<span class="comment"># Opción B: inicializar directamente como bytearray mutable</span>
+credencial = bytearray(b"INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI")
+
+<span class="comment"># protocol="GAP32-V5" (por defecto). Opcional: cert_pin_hex="pin_activo,pin_respaldo", strict_shm=True</span>
+sdk = RiemannSDK(api_key_bytes=credencial, gateway_url="https://artriemann.com", protocol="GAP32-V5")
+
+<span class="comment"># Calibración de reloj Chronos, autodiagnóstico POST local y ejecución de motores</span>
+sdk.calibrar_reloj_chronos()
+print("POST Local:", sdk.post_diagnostico_local())
+print("Auditoría:", sdk.Auditoria().decode("utf-8"))
+print("Firma Diofántica V5:", sdk.Riemann_Signature(semilla="TRANSACCION_SWIFT_001", air_gap=False).decode("utf-8"))
+print("Cifrado Cripto:", sdk.Riemann_Cripto(msg="DATOS_RESERVADOS", air_gap=False).decode("utf-8"))
+
+<span class="comment"># Primitivas Post-Cuánticas V5.9: Firma asimétrica XMSS-D1024 + Blok AEAD</span>
+par_pq = orjson.loads(sdk.PQ_Keygen(modo="xmss", altura=4))
+print("XMSS Public Key:", par_pq.get("public_key", "")[:32], "...")
+bloque = orjson.loads(sdk.Blok_Cifrar(datos="CONTRATO_CONFIDENCIAL_2026", hash_anterior="GENESIS"))
+print("Blok AEAD Sellado:", bloque)
+
+<span class="comment"># Nota: Invoque sdk.destruir_llave() únicamente cuando desee purgar y sobrescribir con ceros</span>
+<span class="comment"># definitivamente el estado evolutivo (.ram) de la sesión local.</span></div>
+
+        <!-- 02 JAVA -->
+        <h3>[02] Java 22+ — <code>RiemannSDK.java</code> (Sistemas Bancarios y Transaccionales)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Cero dependencias externas (sin Maven/Gradle). Utiliza la API nativa <i>Foreign Function &amp; Memory</i> (<code>java.lang.foreign.Arena</code> y <code>MemorySegment</code>, estándar en <strong>OpenJDK 22+</strong>, JEP 454) para alojar las credenciales fuera del Heap del Garbage Collector.</p>
+        <div class="code-box"><span class="comment"># 1. Instalación de OpenJDK 22+:</span>
+<span class="command">sudo apt-get update &amp;&amp; sudo apt-get install -y openjdk-22-jdk</span>
+
+<span class="comment"># 2. Compilación de la clase SDK y la aplicación principal:</span>
+<span class="command">javac --release 22 RiemannSDK.java Main.java</span>
+
+<span class="comment"># 3. Ejecución habilitando el acceso a memoria nativa off-heap:</span>
+<span class="command">java --enable-native-access=ALL-UNNAMED Main</span></div>
+        <div class="code-box"><span class="comment">// Ejemplo de implementación completo V5.9 (Main.java):</span>
+import java.nio.charset.StandardCharsets;
+
+public class Main {
+    public static void main(String[] args) {
+        // Opción A (Zero-Plaintext):
+        // byte[] keyBytes = RiemannSDK.abrirSobreCredencialAEAD("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION");
+
+        byte[] keyBytes = "INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI".getBytes(StandardCharsets.UTF_8);
+        RiemannSDK sdk = new RiemannSDK(keyBytes, "https://artriemann.com", "GAP32-V5", "", false);
+
+        sdk.calibrarRelojChronos();
+        System.out.println("POST Local: " + sdk.postDiagnosticoLocal());
+        System.out.println("Auditoría: " + sdk.Auditoria());
+        System.out.println("Firma V5: " + sdk.Riemann_Signature("TRANSACCION_B2B_01", false));
+        System.out.println("Oráculo Mat: " + sdk.Riemann_Mat(new String[]{"1.618", "-3.1415"}, false));
+        System.out.println("XMSS Keygen: " + sdk.PQ_Keygen("xmss", 4));
+        System.out.println("Blok AEAD: " + sdk.Blok_Cifrar("ASIENTO_CONTABLE_01", "GENESIS"));
+    }
+}</div>
+
+        <!-- 03 PHP -->
+        <h3>[03] PHP 8.2+ (64-bit) — <code>riemann_sdk.php</code> (Plataformas Web Corporativas y Pasarelas de Pago)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Requiere PHP de 64 bits con las extensiones nativas <code>php-gmp</code> (aritmética modular de 1024 bits), <code>php-ffi</code> (<code>mlock</code> y <code>memset</code> hacia <code>libc.so.6</code>) y <code>php-sodium</code> (borrado seguro <code>sodium_memzero</code>). Implementa aritmética ARX de 64 bits exacta sin promoción a punto flotante.</p>
+        <div class="code-box"><span class="comment"># 1. Instalación de PHP CLI y extensiones obligatorias:</span>
+<span class="command">sudo apt-get update &amp;&amp; sudo apt-get install -y php-cli php-gmp php-ffi php-sodium</span>
+
+<span class="comment"># 2. Ejecución habilitando FFI en línea de comandos (o configure ffi.enable=true en php.ini):</span>
+<span class="command">php -d ffi.enable=1 cliente_art.php</span></div>
+        <div class="code-box"><span class="comment">&lt;?php // Ejemplo de implementación completo V5.9 (cliente_art.php):</span>
+require_once 'riemann_sdk.php';
+
+// Opción A (Zero-Plaintext):
+// $keyFixed = RiemannSDK::abrirSobreCredencialAEAD("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION");
+
+$rawKey = "INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI";
+$keyFixed = new SplFixedArray(strlen($rawKey));
+for ($i = 0; $i &lt; strlen($rawKey); $i++) {
+    $keyFixed[$i] = ord($rawKey[$i]);
+}
+
+$sdk = new RiemannSDK($keyFixed, "https://artriemann.com", "GAP32-V5");
+$sdk-&gt;calibrarRelojChronos();
+
+print_r($sdk-&gt;postDiagnosticoLocal());
+print_r($sdk-&gt;Auditoria());
+print_r($sdk-&gt;Riemann_Signature("LOTE_FINANCIERO_99", false));
+print_r($sdk-&gt;PQ_Keygen("xmss", 4));
+print_r($sdk-&gt;Blok_Cifrar("ORDEN_PAGO_99", "GENESIS"));</div>
+
+        <!-- 04 RUST -->
+        <h3>[04] Rust 1.75+ — <code>riemann_sdk.rs</code> (Sistemas de Concurrencia Crítica y Alta Seguridad)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Requiere <code>rustc</code>/<code>cargo</code>, OpenSSL (<code>libssl-dev</code>, <code>pkg-config</code>) y exclusivamente los crates <code>num-bigint</code> y <code>native-tls</code> en <code>Cargo.toml</code>. No implemente <code>Clone</code> ni <code>Copy</code> sobre <code>RiemannSDK</code>.</p>
+        <div class="code-box"><span class="comment"># 1. Instalación de dependencias de sistema en Linux:</span>
+<span class="command">sudo apt-get update &amp;&amp; sudo apt-get install -y build-essential pkg-config libssl-dev cargo</span>
+
+<span class="comment"># 2. Configuración de Cargo.toml:</span>
+[package]
+name = "cliente_art"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+num-bigint = "0.4"
+native-tls = "0.2"
+
+<span class="comment"># 3. Compilación optimizada para producción y ejecución:</span>
+<span class="command">cargo build --release &amp;&amp; ./target/release/cliente_art</span></div>
+        <div class="code-box"><span class="comment">// Ejemplo de implementación completo V5.9 (src/main.rs):</span>
+mod riemann_sdk;
+use riemann_sdk::RiemannSDK;
+
+fn main() {
+    // Opción A (Zero-Plaintext):
+    // let key = riemann_sdk::abrir_sobre_credencial_aead("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION").unwrap();
+
+    let key = b"INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI".to_vec();
+    let mut sdk = RiemannSDK::new(key, "https://artriemann.com");
+
+    sdk.calibrar_reloj_chronos();
+    println!("POST Local: {}", sdk.post_diagnostico_local());
+    println!("Auditoría: {}", sdk.auditoria());
+    println!("Firma V5: {}", sdk.riemann_signature("SELLO_RUST_01", false));
+    println!("TRNG Fin: {}", sdk.riemann_fin(false));
+    println!("XMSS Keygen: {}", sdk.pq_keygen("xmss", 4));
+    println!("Blok AEAD: {}", sdk.blok_cifrar("REGISTRO_INMUTABLE", "GENESIS"));
+}</div>
+
+        <!-- 05 GO -->
+        <h3>[05] Go 1.21+ — <code>riemann_sdk.go</code> (Microservicios de Baja Latencia y HFT)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Utiliza exclusivamente la biblioteca estándar nativa de Go (<code>crypto/tls</code>, <code>crypto/subtle</code>, <code>math/big</code>, <code>math/bits</code>, <code>syscall</code>, <code>net</code>). Cero dependencias externas. Manipule siempre <code>*RiemannSDK</code> por puntero para preservar <code>syscall.Mlock</code> y <code>runtime.KeepAlive</code>.</p>
+        <div class="code-box"><span class="comment"># 1. Inicialización del módulo (ubique riemann_sdk.go dentro de ./riemann/) y compilación sin símbolos:</span>
+<span class="command">go mod init cliente_art</span>
+<span class="command">go build -ldflags="-s -w" -o cliente_art</span>
+
+<span class="comment"># 2. Ejecución del binario:</span>
+<span class="command">./cliente_art</span></div>
+        <div class="code-box"><span class="comment">// Ejemplo de implementación completo V5.9 (main.go):</span>
+package main
+
+import (
+    "fmt"
+    "cliente_art/riemann"
+)
+
+func main() {
+    // Opción A (Zero-Plaintext):
+    // key, err := riemann.AbrirSobreCredencialAEAD("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION")
+
+    key := []byte("INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI")
+    sdk := riemann.NewRiemannSDK(key, "https://artriemann.com")
+    sdk.CalibrarRelojChronos()
+
+    fmt.Println("POST Local:", sdk.PostDiagnosticoLocal())
+    fmt.Println("Auditoría:", string(sdk.Auditoria()))
+    fmt.Println("Firma V5:", string(sdk.Riemann_Signature("ORDEN_HFT_01", false)))
+    fmt.Println("XMSS Keygen:", string(sdk.PQ_Keygen("xmss", 4)))
+    fmt.Println("Blok AEAD:", string(sdk.Blok_Cifrar("ORDEN_LIQUIDACION", "GENESIS")))
+}</div>
+
+        <!-- 06 C++20 -->
+        <h3>[06] C++20 Header-Only — <code>riemann_sdk.hpp</code> (Sistemas Embebidos, Defensa y Telecomunicaciones)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> SDK de cabecera única (<code>riemann_sdk.hpp</code>). Requiere compilador <strong>C++20</strong> (<code>g++ 11+</code> o <code>clang++ 14+</code>), <strong>Boost.Multiprecision</strong> (<code>libboost-dev</code>) y <strong>OpenSSL</strong> (<code>-lssl -lcrypto</code>). Fija credenciales mediante <code>mmap</code> + <code>mlock</code> y es estrictamente no-copiable.</p>
+        <div class="code-box"><span class="comment"># 1. Instalación de compilador C++20, cabeceras Boost y OpenSSL:</span>
+<span class="command">sudo apt-get update &amp;&amp; sudo apt-get install -y g++ libboost-dev libssl-dev</span>
+
+<span class="comment"># 2. Compilación con optimización máxima e instrucciones nativas:</span>
+<span class="command">g++ -std=c++20 -O3 -march=native main.cpp -o cliente_art -lssl -lcrypto</span>
+
+<span class="comment"># 3. Ejecución del binario:</span>
+<span class="command">./cliente_art</span></div>
+        <div class="code-box"><span class="comment">// Ejemplo de implementación completo V5.9 (main.cpp):</span>
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include "riemann_sdk.hpp"
+
+int main() {
+    // Opción A (Zero-Plaintext):
+    // std::vector&lt;char&gt; key_vec;
+    // RiemannSDK::abrir_sobre_credencial_aead("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION", key_vec);
+
+    const char* key = "INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI";
+    RiemannSDK sdk(key, std::strlen(key), "https://artriemann.com", "GAP32-V5");
+    sdk.calibrar_reloj_chronos();
+
+    std::cout &lt;&lt; "POST Local: " &lt;&lt; sdk.post_diagnostico_local() &lt;&lt; std::endl;
+
+    std::vector&lt;char&gt; resp;
+    sdk.Riemann_Signature("TELEMETRIA_SCADA_01", false, resp);
+    std::cout &lt;&lt; "Firma V5: " &lt;&lt; std::string(resp.begin(), resp.end()) &lt;&lt; std::endl;
+
+    sdk.PQ_Keygen("xmss", 4, resp);
+    std::cout &lt;&lt; "XMSS Keygen: " &lt;&lt; std::string(resp.begin(), resp.end()) &lt;&lt; std::endl;
+    return 0;
+}</div>
+
+        <!-- 07 NODE.JS -->
+        <h3>[07] Node.js 20+ — <code>riemann_sdk.js</code> (Arquitecturas Asíncronas y Gateways API)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Cero dependencias externas en <code>package.json</code> (solo módulos nativos <code>tls</code>, <code>crypto</code>, <code>fs</code>, <code>os</code> y aritmética <code>BigInt</code>). La credencial debe suministrarse siempre como <code>Buffer</code> o <code>Uint8Array</code> (el constructor sobrescribe y borra el búfer fuente al copiarlo).</p>
+        <div class="code-box"><span class="comment"># 1. Verificación de versión (Node.js v20.0.0 o superior) y ejecución directa:</span>
+<span class="command">node -v &amp;&amp; node app.js</span></div>
+        <div class="code-box"><span class="comment">// Ejemplo de implementación completo V5.9 (app.js):</span>
+const RiemannSDK = require('./riemann_sdk');
+
+(async () =&gt; {
+    // Opción A (Zero-Plaintext):
+    // const keyBuf = RiemannSDK.abrirSobreCredencialAEAD("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION");
+
+    const keyBuf = Buffer.from("INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI", "utf8");
+    const sdk = new RiemannSDK(keyBuf, "https://artriemann.com", { protocol: "GAP32-V5", strictShm: false });
+
+    await sdk.calibrarRelojChronos();
+    console.log("POST Local:", sdk.postDiagnosticoLocal());
+    console.log("Auditoría:", await sdk.Auditoria());
+    console.log("Firma V5:", await sdk.Riemann_Signature("TX_NODE_01", false));
+    console.log("Cripto:", await sdk.Riemann_Cripto("CARGA_CONFIDENCIAL", false));
+    console.log("XMSS Keygen:", await sdk.PQ_Keygen("xmss", 4));
+    console.log("Blok AEAD:", await sdk.Blok_Cifrar("EXPEDIENTE_B2B", "GENESIS"));
+})();</div>
+
+        <!-- 08 C# -->
+        <h3>[08] C# / .NET 8.0+ — <code>RiemannSDK.cs</code> (Infraestructura Corporativa y Core Bancario)</h3>
+        <p><span class="spec-label">Dependencias del Sistema y Librerías:</span> Requiere <strong>.NET 8.0 SDK</strong> o superior (cero paquetes NuGet externos). Aloja las claves fuera del GC mediante <code>NativeMemory.AlignedAlloc</code> y fija páginas en RAM con <code>VirtualLock</code> (Windows) o <code>mlock</code> (Linux). Es obligatorio habilitar <code>&lt;AllowUnsafeBlocks&gt;true&lt;/AllowUnsafeBlocks&gt;</code> en el archivo <code>.csproj</code>.</p>
+        <div class="code-box"><span class="comment">&lt;!-- 1. Configuración requerida en ClienteArt.csproj: --&gt;</span>
+&lt;Project Sdk="Microsoft.NET.Sdk"&gt;
+  &lt;PropertyGroup&gt;
+    &lt;OutputType&gt;Exe&lt;/OutputType&gt;
+    &lt;TargetFramework&gt;net8.0&lt;/TargetFramework&gt;
+    &lt;AllowUnsafeBlocks&gt;true&lt;/AllowUnsafeBlocks&gt;
+    &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+  &lt;/PropertyGroup&gt;
+&lt;/Project&gt;
+
+<span class="comment"># 2. Compilación y ejecución en modo Release:</span>
+<span class="command">dotnet build -c Release &amp;&amp; dotnet run -c Release</span></div>
+        <div class="code-box"><span class="comment">// Ejemplo de implementación completo V5.9 (Program.cs):</span>
+using System;
+using System.Text;
+using System.Threading.Tasks;
+
+class Program {
+    static async Task Main() {
+        // Opción A (Zero-Plaintext):
+        // byte[] keyBytes = RiemannSDK.AbrirSobreCredencialAEAD("ART-AEAD-V59:&lt;HEX&gt;", "CODIGO_OOB", "MI_CORPORACION");
+
+        byte[] keyBytes = Encoding.UTF8.GetBytes("INGRESE_SU_LLAVE_CORPORATIVA_DE_64_CARACTERES_AQUI");
+        using var sdk = new RiemannSDK(keyBytes, "https://artriemann.com", "GAP32-V5");
+
+        await sdk.CalibrarRelojChronos();
+        Console.WriteLine("POST Local: " + sdk.PostDiagnosticoLocal());
+        Console.WriteLine("Auditoría: " + await sdk.Auditoria());
+        Console.WriteLine("Firma V5: " + await sdk.Riemann_Signature("CORE_BANCARIO_01", false));
+        Console.WriteLine("XMSS Keygen: " + await sdk.PQ_Keygen("xmss", 4));
+        Console.WriteLine("Blok AEAD: " + await sdk.Blok_Cifrar("TRANSFERENCIA_INTERBANCARIA", "GENESIS"));
+    }
+}</div>
+
+        <!-- ====================================================================== -->
+        <h2>6. Referencia de Cabeceras de Protocolo (Solicitud y Atestación Mutua)</h2>
+        <!-- ====================================================================== -->
+        <table>
+            <thead>
+                <tr>
+                    <th>Cabecera HTTP</th>
+                    <th>Dirección</th>
+                    <th>Propósito Criptográfico y Validación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td><code>X-Riemann-Protocol</code></td><td>Cliente &rarr; Gateway</td><td>Declara <code>GAP32-V5</code> (Esponja-1024 Keyed-First 64 bloques &#x1D4AA;(1)). Si se omite, el gateway evalúa bajo <code>GAP32-V4</code>.</td></tr>
+                <tr><td><code>X-GAP32-Signature</code></td><td>Bidireccional</td><td>Sello MAC de 256 HEX (1024 bits) emitido por el cliente y sello de atestación mutua L2 (64–256 HEX) devuelto por el servidor.</td></tr>
+                <tr><td><code>X-Riemann-Nonce</code></td><td>Cliente &rarr; Gateway</td><td>Vector único <code>&lt;timestamp_ms&gt;-&lt;entropia_16hex&gt;</code> validado contra ventana Chronos y tabla anti-replay inter-worker.</td></tr>
+                <tr><td><code>X-Braid</code></td><td>Cliente &rarr; Gateway</td><td>Vínculo de 64 bits de entropía que debe coincidir exactamente con el campo <code>X-Braid</code> del envoltorio JSON en todo <code>POST</code>.</td></tr>
+                <tr><td><code>X-Riemann-Ratchet-State</code></td><td>Cliente &rarr; Gateway</td><td>Estado evolutivo actual de la credencial (codificado en HEX) utilizado para la firma de la transacción.</td></tr>
+                <tr><td><code>X-GAP32-Hardware</code></td><td>Cliente &rarr; Gateway</td><td>Huella física de silicio / TPM 2.0 (PCR0) anclada al cupo <code>max_dispositivos</code> de la credencial.</td></tr>
+                <tr><td><code>X-Riemann-Air-Gap</code></td><td>Cliente &rarr; Gateway</td><td>Directiva opcional (<code>True</code>) para cuentas con cláusula contractual de operación aislada.</td></tr>
+                <tr><td><code>X-Riemann-Krein-Metric</code></td><td>Gateway &rarr; Cliente</td><td>Invariante de resonancia espectral emitido por la Bóveda (<code>0.50000000</code>). Exigido en toda respuesta válida de motor soberano.</td></tr>
+                <tr><td><code>X-Riemann-Ratchet</code></td><td>Gateway &rarr; Cliente</td><td>Vector de mutación de 256 bits (64 HEX) con el que el SDK evoluciona y re-sella en AEAD (<code>R58A</code>) su archivo <code>.ram</code>.</td></tr>
+                <tr><td><code>X-Riemann-Chronos</code></td><td>Gateway &rarr; Cliente</td><td>Marca temporal autoritativa del clúster en milisegundos para calibración pasiva del reloj local.</td></tr>
+            </tbody>
+        </table>
+
+        <!-- ====================================================================== -->
+        <h2>7. Códigos de Estado HTTP y Diagnóstico Local de la Capa Cero</h2>
+        <!-- ====================================================================== -->
+        <table>
+            <thead>
+                <tr>
+                    <th>Código / Evento</th>
+                    <th>Clasificación</th>
+                    <th>Causa Técnica y Acción Recomendada</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="status-200">HTTP 200</td>
+                    <td>TRANSACCIÓN VALIDADA</td>
+                    <td>Firma <code>GAP32-V5</code>/<code>V4</code> verificada en tiempo constante &#x1D4AA;(1), <code>X-Braid</code> íntegro y atestación mutua L2 confirmada (<code>X-Riemann-Krein-Metric: 0.50000000</code>). El SDK evoluciona su Ratchet y persiste atómicamente el archivo <code>.ram</code> en formato AEAD <code>R58A</code>.</td>
+                </tr>
+                <tr>
+                    <td class="status-401">HTTP 401 / 403</td>
+                    <td>CREDENCIAL O PERMISO DENEGADO</td>
+                    <td>La llave suministrada en <code>X-Riemann-API-Key</code> no existe, fue revocada, carece de cabeceras obligatorias o invocó <code>air_gap=True</code> sin autorización contractual activa.</td>
+                </tr>
+                <tr>
+                    <td class="status-401">HTTP 402</td>
+                    <td>CUOTA DIARIA AGOTADA</td>
+                    <td>Se alcanzó el límite contratado de hashes. Consulte <code>Auditoria()</code> (<code>GET /v1/audit</code>) para verificar saldo y solicite ampliación comercial.</td>
+                </tr>
+                <tr>
+                    <td class="status-401">HTTP 408 / 413</td>
+                    <td>LÍMITE DE TRANSMISIÓN O CARGA</td>
+                    <td>La transmisión superó la ventana anti-Slowloris (3.0 segundos) o excedió las cotas estructurales de cabecera/payload.</td>
+                </tr>
+                <tr>
+                    <td class="status-423">HTTP 423</td>
+                    <td>DISONANCIA TEMPORAL, MATEMÁTICA, HARDWARE O ROLLBACK</td>
+                    <td>Desfase de reloj fuera de tolerancia Chronos, discrepancia en <code>X-Braid</code>, huella <code>X-GAP32-Hardware</code> no vinculada o superior a <code>max_dispositivos</code>, reutilización de hoja XMSS ya consumida, o intento de retroceso en <code>X-Riemann-Ratchet-State</code> (<i>State Rollback</i>). Ejecute <code>calibrar_reloj_chronos()</code> o solicite reinicio de Ratchet si su cuenta opera bajo <code>strict_ratchet=True</code>.</td>
+                </tr>
+                <tr>
+                    <td class="status-401">HTTP 429</td>
+                    <td>FRICCIÓN TÉRMICA (CADENCIA)</td>
+                    <td>Límite de cadencia por segundo excedido para su IP o credencial. Implemente backoff exponencial y valide concurrencia entre hilos.</td>
+                </tr>
+                <tr>
+                    <td class="status-444">HTTP 444</td>
+                    <td>BLOQUEO DE INTEGRIDAD / REPLAY</td>
+                    <td>Reutilización detectada de <code>X-Riemann-Nonce</code> (<i>Replay Attack</i>) o anomalía estructural bloqueada en perímetro. El SDK preserva el estado local sin mutarlo para diagnóstico.</td>
+                </tr>
+                <tr>
+                    <td class="status-444">SDK LOCAL</td>
+                    <td><code>DISONANCIA_ATESTACION_SERVIDOR</code> / <code>PINNING_CERTIFICADO</code> / <code>KILL_SWITCH_RATCHET_SHM_MAC</code></td>
+                    <td>Bloqueo preventivo del propio SDK cliente ante respuesta sin sello L2, posible interceptación MITM de certificado TLS o manipulación detectada sobre el archivo <code>.ram</code> sellado en <code>R58A</code>. Audite inmediatamente la integridad de su red y del host cliente.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <footer>
+            PROPIEDAD INTELECTUAL E INDUSTRIAL CORPORATIVA &copy; 2026 ARROYO RIEMANN TECHNOLOGIES SpA.<br>
+            INFRAESTRUCTURA CRIPTOGRÁFICA POST-CUÁNTICA DE CAPA CERO (GAP-32 V5.9) | SOLICITUDES DE PATENTE INAPI N&ordm; 202601451 &amp; N&ordm; 202601456 (PRIORIDAD PCT)
+        </footer>
+    </div>
+</body>
+</html>
