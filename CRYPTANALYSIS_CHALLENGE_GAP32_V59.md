@@ -9,21 +9,28 @@
 ## 1. Structure & Zero-Trust Verification Standard
 
 Following international cryptanalytic benchmarks (SHA-3 Zoo, Keccak Crunch Contest, NIST PQC), this challenge is **fully open, deterministic, and self-verifiable**:
-* **Reference Verifier:** `verificacion_empirica/cryptanalysis_challenge/sponge1024_challenge_verifier.c` (C11 standalone, 0 dependencies, `-Wall -Wextra -Werror`).
-* **Self-Audit Baseline:** Local differential (`N=2,048`), BIC, and Cube/Integral attacks (`d=8, 12`) already show `SAC-1024 = 50.04%` and `0` zero-words from `R = 1` onward, with `0/5,000` inversion errors. External formal differential/linear/MILP/SAT cryptanalysis is explicitly invited.
 
-## 2. Tiered Challenge Targets (`R = 1, 2, 4, 8, 12, 24` + `XMSS-D1024` + `FPGA`)
+* **Standalone C11 Verifiers (`-Wall -Wextra -Werror -Wpedantic`, zero dependencies):** Located in `verificacion_empirica/cryptanalysis_challenge/` with one-command validation (`make test`).
+* **Formal MILP/SAT Spec:** `SPONGE1024_FORMAL_SPEC.md` provides exact round equations for automated differential/linear solvers (Gurobi, Z3, CryptoMiniSat).
+* **Local Self-Audit Baseline:** Differential (`N=2,048`), BIC, and Cube/Integral tests (`d=8, 12`) show `SAC-1024 = 50.04%` and `0` zero-words from `R = 1` onward, with `0/5,000` bijection inversion errors.
+
+## 2. Tiered Challenge Targets (`R = 1, 2, 4, 8, 12, 24` + `Blok AEAD` + `XMSS-D1024` + `Timing/FPGA`)
 
 | Tier | Target | Winning Criterion (Automatically Verifiable) |
 | :---: | :--- | :--- |
-| **Tier 1A (Entry)** | `Sponge-1024` at **`R = 1` or `R = 2`** rounds | Practical 128-bit truncated collision (`./challenge_verifier check-collision <R> m1 m2`), preimage, or formal MILP/SAT differential/linear trail with complexity strictly below generic. |
-| **Tier 1B (Reduced)** | `Sponge-1024` at **`R = 4` or `R = 8`** rounds | Practical collision, preimage, integral/zero-sum distinguisher, or trail with probability $> 2^{-128}$. |
-| **Tier 2 (Mid-Round)** | `Sponge-1024` at **`R = 12`** rounds | Any shortcut distinguisher, collision ($< 2^{256}$), or preimage ($< 2^{512}$). |
-| **Tier 3 (Full 24R)** | Full **`Sponge-1024` (24R)** / `Blok AEAD` | Collision ($< 2^{256}$), preimage ($< 2^{512}$), MAC forgery, or plaintext recovery without key. |
-| **Tier 4 (PQ Sign)** | **`XMSS-D1024`** (`PK = 49 B`, Height 3/4) | Existential forgery of a valid signature for `"FORGED_XMSS_D1024_ART_SPA_2026"` under public key `0358ce606a88e0b381246e6bcd6fc96f0300c507c8d124296c4be3987f36bd5c6c68d9f25da9d03e415882e323420006da`. |
-| **Tier 5 (Side-Channel)** | C11 FFI & RTL `gap32_rcore_axis.sv` | Reproducible key-dependent timing leak (`|t| > 4.5` bare-metal Dudect) or BRAM/cache side-channel leak. |
+| **Tier 1A (Entry)** | `Sponge-1024` at **`R = 1` or `R = 2`** rounds | Practical 128-bit truncated collision (`./sponge1024_challenge_verifier check-collision <R> m1 m2`), preimage, or formal MILP/SAT differential/linear trail better than generic. |
+| **Tier 1B (Reduced)** | `Sponge-1024` at **`R = 4` or `R = 8`** rounds | Practical collision, preimage, integral/zero-sum distinguisher, or differential/linear trail with probability `> 2^-128`. |
+| **Tier 2 (Mid-Round)** | `Sponge-1024` at **`R = 12`** rounds | Any shortcut distinguisher, collision (`< 2^256`), or preimage (`< 2^512`). |
+| **Tier 3 (Full 24R AEAD)** | **`Blok AEAD V6`** (`Sponge-1024` 24R + `W20`) | Recover plaintext matching SHA-256 commitment `b80a6b8dfeb521040ab8b32f...` from `challenge_tier3_blok_aead_v6.bin` or forge a valid `(ct, mac)` pair via `blok_aead_challenge_verifier`. |
+| **Tier 4 (PQ Signature)** | **`XMSS-D1024`** (`H = 4`, `PK = 49 B`, `Sig = 2,276 B`) | Existential forgery of a valid signature for `"FORGED_XMSS_D1024_ART_SPA_2026"` under `challenge_tier4_xmss_d1024.json` (`PK = 044152545f584d53535f4348...`) passing `xmss_challenge_verifier`. |
+| **Tier 5 (Side-Channel)** | C11 Implementation & Artix-7 RTL (`gap32_rcore_axis.sv`) | Reproducible key-dependent timing leak (`abs(t) > 4.5` bare-metal Dudect in `timing_challenge_verifier`) or BRAM/cache side-channel leak. |
 
-## 3. Official Reference Vectors (`sponge1024_challenge_verifier.c`)
+## 3. Quick Start & Official Reference Vectors
+
+```bash
+cd verificacion_empirica/cryptanalysis_challenge
+make test
+```
 
 ```text
 === ART SpA — SPONGE-1024 CHALLENGE OFFICIAL REFERENCE VECTORS (R=1,2,4,8,12,24) ===
@@ -39,9 +46,15 @@ Input: "ART_SPA_GAP32_SPONGE1024_OPEN_CHALLENGE_2026"
 Comandos de verificacion:
   ./challenge_verifier hash <R> <mensaje>
   ./challenge_verifier check-collision <R> <msg1> <msg2>
-4. Academic & Commercial Recognition (Open Non-Monetary Incentives)
-Formal Co-Authorship & Hall of Fame: First verified break on Tiers 1A–5 earns credit in the official ART SpA Security Hall of Fame and co-authorship invitation on the IACR ePrint / Zenodo cryptanalysis paper.
+```
 
-Sovereign Signed Certificate: Recognition certificate signed under ART SpA's XMSS-D1024 root public key.
+## 4. Academic & Commercial Recognition (Open Non-Monetary Incentives)
 
-Perpetual Enterprise License: Free perpetual commercial/academic license of GAP-32 V5.9 / V6.0.
+1. **Formal Co-Authorship & Hall of Fame:** The first researcher(s) submitting a verified break on Tiers 1A–5 receive credit in the official ART SpA Security Hall of Fame and co-authorship invitation on the updated IACR ePrint / Zenodo cryptanalysis report.
+2. **Sovereign Signed Certificate:** Official recognition certificate signed under ART SpA's `XMSS-D1024` root public key.
+3. **Perpetual Enterprise License:** Free perpetual commercial/academic license of the GAP-32 V5.9 / V6.0 B2B suite.
+
+## 5. Submission Rules
+
+1. Provide a self-contained reproducible proof-of-concept (C/C++/Python/Sage/MILP) and complexity proof.
+2. Submit privately via `contacto@artriemann.com` under a standard 90-day coordinated disclosure window (or immediate joint publication for Tier 1A–2 reduced-round results).
