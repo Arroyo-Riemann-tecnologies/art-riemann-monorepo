@@ -34,6 +34,11 @@ static void perm24(uint64_t s[16], uint64_t dom) {
         s[8]=s[12]; s[9]=s[13]; s[10]=s[14]; s[11]=s[15]; s[12]=r0; s[13]=r1; s[14]=r2; s[15]=r3;
     }
 }
+static int ct_eq32(const unsigned char a[32], const unsigned char b[32]) {
+    volatile unsigned char d = 0;
+    for (int i = 0; i < 32; i++) { d |= (unsigned char)(a[i] ^ b[i]); }
+    return d == 0;
+}
 static uint64_t splitmix64(uint64_t *x) {
     uint64_t z = (*x += 0x9e3779b97f4a7c15ULL);
     z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
@@ -44,17 +49,19 @@ static int cmp_dbl(const void *a, const void *b) {
     double da = *(const double *)a, db = *(const double *)b;
     return (da > db) - (da < db);
 }
-static double welch_t(double *a, size_t na_tot, double *b, size_t nb_tot, double trim) {
+/* Symmetric two-sided percentile trimming (lo..hi) to avoid one-sided bias under OS jitter */
+static double welch_t_sym(double *a, size_t na_tot, double *b, size_t nb_tot, double trim_each_side) {
     qsort(a, na_tot, sizeof(double), cmp_dbl);
     qsort(b, nb_tot, sizeof(double), cmp_dbl);
-    size_t na = (size_t)((double)na_tot * (1.0 - trim));
-    size_t nb = (size_t)((double)nb_tot * (1.0 - trim));
-    if (na < 10 || nb < 10) { return 0.0; }
+    size_t la = (size_t)((double)na_tot * trim_each_side), ha = na_tot - la;
+    size_t lb = (size_t)((double)nb_tot * trim_each_side), hb = nb_tot - lb;
+    if (ha <= la + 10 || hb <= lb + 10) { return 0.0; }
+    size_t na = ha - la, nb = hb - lb;
     double ma = 0.0, mb = 0.0, va = 0.0, vb = 0.0;
-    for (size_t i = 0; i < na; i++) { ma += a[i]; } ma /= (double)na;
-    for (size_t i = 0; i < nb; i++) { mb += b[i]; } mb /= (double)nb;
-    for (size_t i = 0; i < na; i++) { va += (a[i] - ma) * (a[i] - ma); } va /= (double)(na - 1U);
-    for (size_t i = 0; i < nb; i++) { vb += (b[i] - mb) * (b[i] - mb); } vb /= (double)(nb - 1U);
+    for (size_t i = la; i < ha; i++) { ma += a[i]; } ma /= (double)na;
+    for (size_t i = lb; i < hb; i++) { mb += b[i]; } mb /= (double)nb;
+    for (size_t i = la; i < ha; i++) { double d = a[i] - ma; va += d * d; } va /= (double)(na - 1U);
+    for (size_t i = lb; i < hb; i++) { double d = b[i] - mb; vb += d * d; } vb /= (double)(nb - 1U);
     double den = sqrt(va / (double)na + vb / (double)nb);
     return (den > 0.0) ? ((ma - mb) / den) : 0.0;
 }
@@ -64,36 +71,69 @@ static double now_ns(void) {
     return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
 }
 int main(void) {
-    const size_t TRIALS = 8000U;
-    double *t0_arr = (double *)malloc(TRIALS * sizeof(double));
-    double *t1_arr = (double *)malloc(TRIALS * sizeof(double));
-    if (!t0_arr || !t1_arr) { return 1; }
+    const size_t TRIALS_PERM = 12000U;
+    const size_t BATCH_PERM  = 16U;
+    double *t0 = (double *)malloc(TRIALS_PERM * sizeof(double));
+    double *t1 = (double *)malloc(TRIALS_PERM * sizeof(double));
+    if (!t0 || !t1) { return 1; }
+
     size_t n0 = 0, n1 = 0;
-    uint64_t rng = 0x20261128A5A55A5AULL;
-    volatile uint64_t sink = 0;
-    uint64_t s[16];
-    for (size_t w = 0; w < 500U; w++) {
+    uint64_t rng = 0x20261203A5A55A5AULL;
+    volatile uint64_t zero_barrier = 0ULL;
+    volatile uint64_t sink = 0ULL;
+    uint64_t init_s[16], s[16];
+
+    /* Warmup CPU frequency & instruction cache */
+    for (size_t w = 0; w < 1000U; w++) {
         for (int j = 0; j < 16; j++) { s[j] = IV16[j] ^ (uint64_t)w; }
         perm24(s, 0x47415033325F5635ULL);
         sink ^= s[0];
     }
-    for (size_t i = 0; i < TRIALS; i++) {
+    /* Test 1: Sponge-1024 perm24 (Fixed all-zero vs Uniform random, batched x16) */
+    for (size_t i = 0; i < TRIALS_PERM; i++) {
         int cls = (int)(splitmix64(&rng) & 1ULL);
         if (cls == 0) {
-            for (int j = 0; j < 16; j++) { s[j] = 0ULL; }
+            for (int j = 0; j < 16; j++) { init_s[j] = zero_barrier; }
         } else {
-            for (int j = 0; j < 16; j++) { s[j] = IV16[j] ^ splitmix64(&rng); }
+            for (int j = 0; j < 16; j++) { init_s[j] = IV16[j] ^ splitmix64(&rng); }
         }
         double a = now_ns();
-        perm24(s, 0x47415033325F5635ULL);
-        double b = now_ns();
-        sink ^= s[0];
-        if (cls == 0) { t0_arr[n0++] = b - a; } else { t1_arr[n1++] = b - a; }
+        for (size_t b = 0; b < BATCH_PERM; b++) {
+            memcpy(s, init_s, sizeof(s));
+            perm24(s, 0x47415033325F5635ULL ^ (uint64_t)b);
+            sink ^= s[0];
+        }
+        double e = now_ns();
+        if (cls == 0) { t0[n0++] = e - a; } else { t1[n1++] = e - a; }
     }
-    double t_raw = fabs(welch_t(t0_arr, n0, t1_arr, n1, 0.0));
-    double t_p95 = fabs(welch_t(t0_arr, n0, t1_arr, n1, 0.05));
-    printf("TIER 5 DUDECT/WELCH O(1) AUDIT (N=%zu vs %zu): |t|_raw = %.3f | |t|_p95 = %.3f (threshold < 4.5, sink=%04x)\n",
-           n0, n1, t_raw, t_p95, (unsigned int)(sink & 0xFFFFU));
-    free(t0_arr); free(t1_arr);
+    double p_raw  = fabs(welch_t_sym(t0, n0, t1, n1, 0.0));
+    double p_crop = fabs(welch_t_sym(t0, n0, t1, n1, 0.05));
+    printf("TIER 5A SPONGE-1024 PERM24 (N=%zu vs %zu, batch=%zu): |t|_raw = %.3f | |t|_sym90 = %.3f (threshold < 4.5, sink=%04x)\n",
+           n0, n1, BATCH_PERM, p_raw, p_crop, (unsigned int)(sink & 0xFFFFU));
+
+    /* Test 2: ct_eq32 constant-time tag compare (equal vs byte-0 mismatch, batched x1024) */
+    const size_t TRIALS_EQ = 10000U;
+    const size_t BATCH_EQ  = 1024U;
+    n0 = 0; n1 = 0;
+    unsigned char ba[32], bb[32];
+    for (size_t i = 0; i < TRIALS_EQ; i++) {
+        int cls = (int)(splitmix64(&rng) & 1ULL);
+        for (int j = 0; j < 32; j++) { ba[j] = (unsigned char)(splitmix64(&rng) & 0xFFU); bb[j] = ba[j]; }
+        bb[0] ^= (unsigned char)cls;
+        double a = now_ns();
+        for (size_t b = 0; b < BATCH_EQ; b++) {
+            ba[0] ^= (unsigned char)(b & 0xFFU);
+            bb[0] ^= (unsigned char)(b & 0xFFU);
+            sink ^= (uint64_t)ct_eq32(ba, bb);
+        }
+        double e = now_ns();
+        if (cls == 0) { t0[n0++] = e - a; } else { t1[n1++] = e - a; }
+    }
+    double q_raw  = fabs(welch_t_sym(t0, n0, t1, n1, 0.0));
+    double q_crop = fabs(welch_t_sym(t0, n0, t1, n1, 0.05));
+    printf("TIER 5B CT_EQ32 MAC COMPARE (N=%zu vs %zu, batch=%zu): |t|_raw = %.3f | |t|_sym90 = %.3f (threshold < 4.5, sink=%04x)\n",
+           n0, n1, BATCH_EQ, q_raw, q_crop, (unsigned int)(sink & 0xFFFFU));
+
+    free(t0); free(t1);
     return 0;
 }

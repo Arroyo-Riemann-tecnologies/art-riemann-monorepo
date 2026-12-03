@@ -172,11 +172,33 @@ int main(int argc, char **argv) {
         blok_enc(msg, sizeof(msg) - 1U, k, aad, sizeof(aad) - 1U, nc, ct, mac);
         int ok1 = blok_dec(ct, mac, k, aad, sizeof(aad) - 1U, nc, pt, &pl);
         int eq  = (pl == sizeof(msg) - 1U && memcmp(pt, msg, pl) == 0);
-        ct[100] ^= 1;
-        int ok2 = blok_dec(ct, mac, k, aad, sizeof(aad) - 1U, nc, pt, &pl);
-        printf("BLOK-AEAD V6 + W20 SELF-TEST: enc/dec=%s | 1-bit tamper=%s\n",
-               (ok1 && eq) ? "PASS" : "FAIL", (!ok2) ? "REJECTED (PASS)" : "FAIL");
-        return (ok1 && eq && !ok2) ? 0 : 1;
+        int w20_ok = 1;
+        uint64_t prng = 0x20261203CAFEBABEULL;
+        for (int t = 0; t < 1000; t++) {
+            unsigned char b_in[128], b_fw[128], b_bk[128];
+            for (int j = 0; j < 16; j++) {
+                prng += 0x9e3779b97f4a7c15ULL;
+                uint64_t z = (prng ^ (prng >> 30)) * 0xbf58476d1ce4e5b9ULL;
+                z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+                store_le64(b_in + (size_t)j * 8U, z ^ (z >> 31));
+            }
+            w20_fwd(b_in, b_fw); w20_inv(b_fw, b_bk);
+            if (memcmp(b_in, b_bk, 128) != 0) { w20_ok = 0; break; }
+        }
+        unsigned char ct_t[4096], mac_t[32], nc_t[16], aad_t[16];
+        memcpy(ct_t, ct, 4096); ct_t[100] ^= 1;
+        int rej_ct  = !blok_dec(ct_t, mac, k, aad, sizeof(aad) - 1U, nc, pt, &pl);
+        memcpy(mac_t, mac, 32); mac_t[31] ^= 1;
+        int rej_mac = !blok_dec(ct, mac_t, k, aad, sizeof(aad) - 1U, nc, pt, &pl);
+        memcpy(nc_t, nc, 16); nc_t[0] ^= 1;
+        int rej_nc  = !blok_dec(ct, mac, k, aad, sizeof(aad) - 1U, nc_t, pt, &pl);
+        memcpy(aad_t, aad, 16); aad_t[0] ^= 1;
+        int rej_aad = !blok_dec(ct, mac, k, aad_t, 16, nc, pt, &pl);
+        int all_pass = ok1 && eq && w20_ok && rej_ct && rej_mac && rej_nc && rej_aad;
+        printf("BLOK-AEAD V6 + W20 SELF-TEST: enc/dec=%s | W20(1000x)=%s | tamper(ct/mac/nc/aad)=%s\n",
+               (ok1 && eq) ? "PASS" : "FAIL", w20_ok ? "PASS" : "FAIL",
+               (rej_ct && rej_mac && rej_nc && rej_aad) ? "ALL REJECTED (PASS)" : "FAIL");
+        return all_pass ? 0 : 1;
     }
     if (argc == 6 && strcmp(argv[1], "try-key") == 0) {
         unsigned char k[32], nc[16], ct[4096], mac[32], pt[4094];

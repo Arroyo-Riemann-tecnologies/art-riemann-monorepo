@@ -44,7 +44,6 @@ static void sponge1024_perm_r(uint64_t s[16], uint64_t dom, unsigned int rounds)
         s[8]=s[12]; s[9]=s[13]; s[10]=s[14]; s[11]=s[15]; s[12]=r0; s[13]=r1; s[14]=r2; s[15]=r3;
     }
 }
-
 static void sponge1024_hash_r(const unsigned char *msg, size_t len, unsigned int rounds, unsigned char out32[32]) {
     uint64_t s[16];
     memcpy(s, SPONGE_IV_16, sizeof(s));
@@ -66,51 +65,63 @@ static void sponge1024_hash_r(const unsigned char *msg, size_t len, unsigned int
     sponge1024_perm_r(s, DOM_CHAL ^ blk_idx, rounds);
     for (int i = 0; i < 4; i++) store_le64(out32 + (size_t)i * 8U, s[i] ^ rotl64(s[i + 8], 29));
 }
-
-static void print_hex(const unsigned char *b, size_t n) {
-    for (size_t i = 0; i < n; i++) printf("%02x", b[i]);
+static void to_hex(const unsigned char *b, size_t n, char *out) {
+    static const char H[] = "0123456789abcdef";
+    for (size_t i = 0; i < n; i++) { out[i * 2] = H[(b[i] >> 4) & 0xFU]; out[i * 2 + 1] = H[b[i] & 0xFU]; }
+    out[n * 2] = '\0';
 }
-
+static int parse_rounds(const char *s, unsigned int *out_r) {
+    char *end = NULL;
+    long v = strtol(s, &end, 10);
+    if (!end || *end != '\0' || v < 1 || v > 24) return 0;
+    *out_r = (unsigned int)v;
+    return 1;
+}
 int main(int argc, char **argv) {
-    if (argc == 4 && strcmp(argv[1], "check-collision") == 0) {
-        unsigned int R = (unsigned int)atoi(argv[2]);
-        (void)R;
-        fprintf(stderr, "Uso: %s check-collision <R> <msg1> <msg2>\n", argv[0]);
-        return 1;
-    }
     if (argc == 5 && strcmp(argv[1], "check-collision") == 0) {
-        unsigned int R = (unsigned int)atoi(argv[2]);
+        unsigned int R = 0;
+        if (!parse_rounds(argv[2], &R)) { fprintf(stderr, "[ERROR] R debe estar en [1..24].\n"); return 1; }
         const char *m1 = argv[3], *m2 = argv[4];
         if (strcmp(m1, m2) == 0) { printf("[REJECT] Mensajes identicos.\n"); return 1; }
-        unsigned char h1[32], h2[32];
+        unsigned char h1[32], h2[32]; char x1[65], x2[65];
         sponge1024_hash_r((const unsigned char *)m1, strlen(m1), R, h1);
         sponge1024_hash_r((const unsigned char *)m2, strlen(m2), R, h2);
-        printf("R=%u | H(m1)=", R); print_hex(h1, 32); printf("\nR=%u | H(m2)=", R); print_hex(h2, 32); printf("\n");
+        to_hex(h1, 32, x1); to_hex(h2, 32, x2);
+        printf("R=%u | H(m1)=%s\nR=%u | H(m2)=%s\n", R, x1, R, x2);
         if (memcmp(h1, h2, 32) == 0) { printf("[BREAK VERIFIED — FULL 256-BIT COLLISION AT R=%u]\n", R); return 0; }
         if (memcmp(h1, h2, 16) == 0) { printf("[BREAK VERIFIED — 128-BIT TRUNCATED COLLISION AT R=%u]\n", R); return 0; }
         printf("[NO COLLISION]\n"); return 2;
     }
     if (argc == 4 && strcmp(argv[1], "hash") == 0) {
-        unsigned int R = (unsigned int)atoi(argv[2]);
-        unsigned char h[32];
+        unsigned int R = 0;
+        if (!parse_rounds(argv[2], &R)) { fprintf(stderr, "[ERROR] R debe estar en [1..24].\n"); return 1; }
+        unsigned char h[32]; char x[65];
         sponge1024_hash_r((const unsigned char *)argv[3], strlen(argv[3]), R, h);
-        print_hex(h, 32); printf("\n"); return 0;
+        to_hex(h, 32, x); printf("%s\n", x); return 0;
     }
-
-    // Modo por defecto: imprime los KATs oficiales de referencia R = 1, 2, 4, 8, 12, 24
     const char *seed_msg = "ART_SPA_GAP32_SPONGE1024_OPEN_CHALLENGE_2026";
-    unsigned int rounds_list[] = {1, 2, 4, 8, 12, 24};
+    const unsigned int rounds_list[6] = {1, 2, 4, 8, 12, 24};
+    const char *expected[6] = {
+        "f09b9e0ef71cde1de26268fd49513a45152370e64ee1e57299842e1dbb9555a2",
+        "805f09ffd9635315a8634d2a8e7bc3f18c356cffca493865d975eb3c9ec16397",
+        "67d0e8cf4d824e21d5dfc93f961f51cd991670ea13e13d7645e547cc13a43eaa",
+        "d26b56379d8b849630a102329086f9fb45f14aa1978b89a19c0752db74ce8467",
+        "4b00ced70379b5552cc6f4417aa3a547f3d205c576a176952a522e65b7abe11d",
+        "ecd6f9e3215950982379ebe263e0ffab2dd310ffbff6727d02a4299e82dc56df"
+    };
+    int all_ok = 1;
     printf("=== ART SpA — SPONGE-1024 CHALLENGE OFFICIAL REFERENCE VECTORS (R=1,2,4,8,12,24) ===\n");
     printf("Input: \"%s\"\n\n", seed_msg);
     for (int i = 0; i < 6; i++) {
-        unsigned char h[32];
+        unsigned char h[32]; char x[65];
         sponge1024_hash_r((const unsigned char *)seed_msg, strlen(seed_msg), rounds_list[i], h);
-        printf("  [R = %2u] Digest-256 = ", rounds_list[i]);
-        print_hex(h, 32);
-        printf("\n");
+        to_hex(h, 32, x);
+        int match = (strcmp(x, expected[i]) == 0);
+        if (!match) all_ok = 0;
+        printf("  [R = %2u] Digest-256 = %s [%s]\n", rounds_list[i], x, match ? "KAT OK" : "MISMATCH");
     }
     printf("\nComandos de verificacion:\n");
-    printf("  ./challenge_verifier hash <R> <mensaje>\n");
-    printf("  ./challenge_verifier check-collision <R> <msg1> <msg2>\n");
-    return 0;
+    printf("  ./sponge1024_challenge_verifier hash <R> <mensaje>\n");
+    printf("  ./sponge1024_challenge_verifier check-collision <R> <msg1> <msg2>\n");
+    return all_ok ? 0 : 1;
 }
