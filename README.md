@@ -26,7 +26,7 @@ Following Kerckhoffs's principle, we invite independent cryptanalysts, academic 
 | **Tiers 1–2** | `Sponge-1024` (`R = 1, 2, 4, 8, 12, 24`) | Reduced-round or full-round collision, preimage, distinguisher, or MILP/SAT differential/linear trail beating generic bounds. |
 | **Tier 3** | `Blok AEAD V6 + W20` (`SL_16(Z/2^64Z)`) | Key recovery on the frozen ciphertext, AEAD forgery, or structural weakness in the unimodular integer layer `W20`. |
 | **Tier 4** | `XMSS-D1024` (Hash-Based PQC) | Existential signature forgery on the target message or verification bypass under 1-bit signature tampering. |
-| **Tier 5** | Constant-Time & Implementation | Timing leak (`|t| >= 4.5` on batched symmetric Dudect), cache leak, or memory-safety bug in the strict C11 suite. |
+| **Tier 5** | Constant-Time & Implementation | Timing leak (`abs(t) >= 4.5` on batched symmetric Dudect), cache leak, or memory-safety bug in the strict C11 suite. |
 
 ### 1-Command Reproducible Verification (Native C11 or Deterministic Docker)
 
