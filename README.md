@@ -8,6 +8,7 @@ Public reference specification, self-verifiable **5-Tier Open Cryptanalysis Chal
 
 | Registry / Standard | Persistent Identifier & Link |
 | :--- | :--- |
+| **IANA Enterprise OID** | `PEN 67975` — `1.3.6.1.4.1.67975` (`.1.1` Sponge-1024, `.1.4` Blok AEAD) |
 | **IETF Internet-Draft** | [`draft-arroyo-gap32-sponge1024-00`](https://datatracker.ietf.org/doc/draft-arroyo-gap32-sponge1024/) |
 | **Zenodo Archive (CERN / OpenAIRE)** | [`DOI: 10.5281/zenodo.24571813`](https://doi.org/10.5281/zenodo.24571813) |
 | **Software Heritage (UNESCO / Inria)** | `swh:1:dir:0672eb45ebc01662114db245ed8b50224bca5052` |
@@ -59,6 +60,8 @@ docker run --rm art-gap32-verify
 - [`Dockerfile`](./Dockerfile) — Deterministic container build for reproducible verification (`-Wall -Wextra -Werror -Wpedantic`, `ASan/UBSan`).
 - [`LICENSE`](./LICENSE) & [`PATENT_NOTICE.md`](./PATENT_NOTICE.md) — MIT License and transparent IETF BCP 79 patent disclosure.
 - `verificacion_empirica/cryptanalysis_challenge/` — Standalone strict-C11 challenge harness, reduced-round `KAT` verifiers (`R = 1, 2, 4, 8, 12, 24`), `Makefile`, and MILP/SAT formal spec.
+
+- `verificacion_empirica/cryptanalysis_audit/` — Reproducible Python Z3 64-bit SMT, OR-Tools CP-SAT, truncated/impossible differential, boomerang quartet, integral cube, rotational, and linear audit scripts and reports (Stages B, C.1 & C.2).
 - `verificacion_empirica/`:
   - `sponge1024_kat_w20_v6.c` — Bit-exact KATs (`4, 8, 12, 24` rounds) + `W20` unimodular bijection (`0/16` error).
   - `riemann_qday_breaking_demo.cpp` — Live RSA key recovery vs. standalone post-quantum `XMSS-D1024` sign/verify and 1-bit tamper rejection.
