@@ -1,0 +1,467 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE rfc [
+  <!ENTITY nbsp "&#160;">
+]>
+<rfc xmlns:xi="http://www.w3.org/2001/XInclude"
+     category="info"
+     docName="draft-arroyo-gap32-sponge1024-02"
+     ipr="trust200902"
+     submissionType="independent"
+     consensus="false"
+     xml:lang="en"
+     version="3">
+
+  <front>
+    <title abbrev="Sponge-1024 and Blok AEAD">GAP-32 Sponge-1024 Permutation, Blok AEAD, and Constant-Time MAC</title>
+    <seriesInfo name="Internet-Draft" value="draft-arroyo-gap32-sponge1024-02"/>
+
+    <author fullname="Junior Enrique Arroyo Carmona" initials="J." surname="Arroyo">
+      <organization abbrev="ART SpA">Arroyo Riemann Technologies SpA</organization>
+      <address>
+        <postal>
+          <city>Rancagua</city>
+          <country>CL</country>
+        </postal>
+        <email>contacto@artriemann.com</email>
+        <uri>https://artriemann.com</uri>
+      </address>
+    </author>
+
+    <date year="2026" month="December" day="26"/>
+
+    <area>Security</area>
+    <keyword>Sponge-1024</keyword>
+    <keyword>Blok AEAD</keyword>
+    <keyword>ARX</keyword>
+    <keyword>Constant-Time</keyword>
+    <keyword>Table-Free</keyword>
+    <keyword>Post-Quantum</keyword>
+
+    <abstract>
+      <t>This document specifies Sponge-1024, a 1024-bit table-free, constant-time ARX-multiplicative cryptographic permutation (24 bijective rounds, zero S-box lookup tables), together with its MonkeyDuplex authenticated encryption mode Blok AEAD v1 (rate r = 512 bits, capacity c = 512 bits, 256-bit key, 192-bit nonce, 256-bit authentication tag), the GAP32-V5 keyed-first MAC, and the versioned IANA Private Enterprise Number 67975 OID registry subtree.</t>
+      <t>Revision -02 incorporates feedback from public CFRG review: it provides exact byte-level encoding, multi-rate 10*1 padding, explicit domain separation constants, and boundary-case processing rules (empty inputs, partial blocks, 63-byte coalesced padding, and exact 64-byte/128-byte block boundaries); defines normative nonce-management requirements for concurrent, distributed, and persistent deployments; establishes conservative per-key operational usage limits with fail-closed key retirement; separates the base permutation OID from versioned mode OIDs; separates functional/interoperability, cryptographic security, and implementation side-channel evidence; and provides full positive boundary and negative interoperability Known Answer Tests (KATs). All mode-level security bounds hold strictly within the ideal-permutation model; independent full-round cryptanalysis is explicitly invited.</t>
+    </abstract>
+  </front>
+
+  <middle>
+    <section anchor="intro">
+      <name>Introduction and Design Goals</name>
+      <t>Critical operational technology (OT), air-gapped industrial Linux nodes, and constrained FPGA/ASIC coprocessors require cryptographic primitives that execute in strict constant time without secret-dependent memory lookups (S-boxes), avoiding cache-timing side channels in software and Block RAM (BRAM) overhead in hardware.</t>
+      <t>Sponge-1024 is a 1024-bit permutation arranged as sixteen 64-bit words (rate r = 512 bits, capacity c = 512 bits, 24 rounds). Each round combines 64-bit modular addition, XOR, fixed bit rotations, and two odd 64-bit multiplicative dispersion constants (P1, P2).</t>
+      <t>Changes from draft-arroyo-gap32-sponge1024-01 to -02:</t>
+      <ul>
+        <li>Added exact byte-level encoding, explicit 64-bit phase domain constants (DOM_INIT, DOM_AD, DOM_MSG, DOM_TAG), 10*1 padding rules, and explicit processing order for empty inputs, partial blocks, 63-byte coalesced padding, and exact block-boundary lengths (Section 4.1).</li>
+        <li>Added normative nonce-management requirements for concurrent, distributed, crash/restart, and backup/snapshot recovery environments (Section 4.3).</li>
+        <li>Added normative per-key operational usage limits, mandatory fail-closed error behavior (BLOK_ERR_KEY_LIMIT), key retirement, and cross-mode key separation requirements (Section 4.4).</li>
+        <li>Separated the IANA PEN 67975 OID subtree to strictly distinguish the base Sponge-1024-24R permutation identifier (1.3.6.1.4.1.67975.1.1.1) from versioned cryptographic mode identifiers (1.3.6.1.4.1.67975.1.1.2, 1.3.6.1.4.1.67975.1.4.1, 1.3.6.1.4.1.67975.1.4.2) for long-term evidence verification (Section 6).</li>
+        <li>Restructured Section 5 to cleanly distinguish functional/interoperability tests (5.1), cryptographic security bounds and open full-round cryptanalysis (5.2), and implementation side-channel validation (5.3), removing informal round-margin multiplier claims.</li>
+        <li>Added full deterministic positive boundary KATs and six normative negative interoperability KATs (Section 7).</li>
+      </ul>
+    </section>
+
+    <section anchor="conventions">
+      <name>Conventions and Terminology</name>
+      <t>The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/> when, and only when, they appear in all capitals, as shown here.</t>
+      <t>All multi-byte integers and 64-bit state words are encoded in little-endian byte order: LE64(x) encodes an unsigned 64-bit integer x into 8 bytes (least significant byte first), and LE64_INV(b[0..7]) decodes 8 bytes into a 64-bit word. Addition (+) and multiplication (*) operate modulo 2^64. ROTL64(x, k) denotes 64-bit circular left rotation by k bits, and (x &gt;&gt; k) denotes logical right shift by k bits. Byte-string concatenation is denoted by ||, and |X| denotes the length of byte string X in octets.</t>
+    </section>
+
+    <section anchor="sponge1024">
+      <name>Sponge-1024 Permutation Specification (OID 1.3.6.1.4.1.67975.1.1.1)</name>
+
+      <section anchor="state-layout">
+        <name>State Layout and Constants</name>
+        <t>The internal state S consists of sixteen 64-bit unsigned words S[0..15] viewed as a 4x4 matrix in row-major order:</t>
+        <artwork><![CDATA[
+Row 0: S[0]   S[1]   S[2]   S[3]
+Row 1: S[4]   S[5]   S[6]   S[7]
+Row 2: S[8]   S[9]   S[10]  S[11]
+Row 3: S[12]  S[13]  S[14]  S[15]
+]]></artwork>
+        <t>The rate occupies S[0..7] (512 bits / 64 bytes) and the capacity occupies S[8..15] (512 bits / 64 bytes). RateBytes(S) denotes the 64-byte serialization LE64(S[0]) || LE64(S[1]) || ... || LE64(S[7]).</t>
+        <artwork><![CDATA[
+Fixed 64-bit constants:
+   GOLDEN = 0x9e3779b97f4a7c15
+   P1     = 0xbf58476d1ce4e5b9  (odd, invertible mod 2^64)
+   P2     = 0x94d049bb133111eb  (odd, invertible mod 2^64)
+
+Standard Initialization Vector IV[0..15]:
+   IV[0]  = 0x9e3779b97f4a7c15    IV[8]  = 0xa54ff53a5f1d36f1
+   IV[1]  = 0xb7e151628aed2a6b    IV[9]  = 0x510e527fade682d1
+   IV[2]  = 0x243f6a8885a308d3    IV[10] = 0x9b05688c2b3e6c1f
+   IV[3]  = 0x6a09e667f3bcc908    IV[11] = 0x1f83d9abfb41bd6b
+   IV[4]  = 0xbb67ae8584caa73b    IV[12] = 0x5be0cd19137e2179
+   IV[5]  = 0x3c6ef372fe94f82b    IV[13] = 0xcbbb9d5dc1059ed8
+   IV[6]  = 0x93c467e37db0c7a4    IV[14] = 0x629a292a367cd507
+   IV[7]  = 0xb17217f7d1cf79ac    IV[15] = 0x9159015a3070dd17
+]]></artwork>
+      </section>
+
+      <section anchor="quarter-round">
+        <name>Bijective Quarter-Round mix4_biyectivo</name>
+        <t>Given four state words (a, b, c, d) and a 64-bit round constant rc, mix4_biyectivo(a, b, c, d, rc) executes:</t>
+        <artwork><![CDATA[
+1.  a = (a + (b ^ rc)) mod 2^64
+2.  d = ROTL64(d ^ a, 32)
+3.  c = (c + d) mod 2^64
+4.  b = ROTL64(b ^ c, 24)
+5.  a = ((a + b) * P1) mod 2^64;  a = a ^ (a >> 31)
+6.  d = ROTL64(d ^ a, 16)
+7.  c = ((c + d) * P2) mod 2^64;  c = c ^ (c >> 29)
+8.  b = ROTL64(b ^ c, 7)
+]]></artwork>
+        <t>Because P1 and P2 are odd modulo 2^64 and x -&gt; x ^ (x &gt;&gt; k) is invertible over {0,1}^64, each step is strictly bijective. Exact 24-round algebraic inversion has been verified programmatically (50/50 random states recovered bit-exactly).</t>
+      </section>
+
+      <section anchor="round-structure">
+        <name>Full Round Structure (R = 24)</name>
+        <t>For round index r = 0, 1, ..., 23 and 64-bit domain constant dom:</t>
+        <artwork><![CDATA[
+rc_j = dom ^ ((GOLDEN * (4*r + j + 1)) mod 2^64), j in {0,1,2,3}
+
+1. Column step:
+   mix4(S[0], S[4], S[8],  S[12], rc_0)
+   mix4(S[1], S[5], S[9],  S[13], rc_1)
+   mix4(S[2], S[6], S[10], S[14], rc_2)
+   mix4(S[3], S[7], S[11], S[15], rc_3)
+
+2. Diagonal step:
+   mix4(S[0], S[5], S[10], S[15], ROTL64(rc_0, 19))
+   mix4(S[1], S[6], S[11], S[12], ROTL64(rc_1, 29))
+   mix4(S[2], S[7], S[8],  S[13], ROTL64(rc_2, 37))
+   mix4(S[3], S[4], S[9],  S[14], ROTL64(rc_3, 47))
+
+3. Row rotation:
+   (Row0, Row1, Row2, Row3) <- (Row1, Row2, Row3, Row0)
+]]></artwork>
+      </section>
+    </section>
+
+    <section anchor="modes">
+      <name>Blok AEAD v1, GAP32-V5 MAC, and Operational Lifecycle</name>
+
+      <section anchor="blok-aead">
+        <name>Blok AEAD v1 Byte-Level Specification (OID 1.3.6.1.4.1.67975.1.4.1)</name>
+        <t>Blok AEAD v1 is a MonkeyDuplex authenticated encryption mode over Sponge-1024-24R accepting a 32-byte (256-bit) key K, a 24-byte (192-bit) nonce N, arbitrary associated data A (|A| &lt; 2^64), and plaintext M (|M| &lt; 2^64), producing ciphertext C with |C| = |M| and a 32-byte (256-bit) authentication tag T.</t>
+        <t>Implementations MUST reject any input with |K| != 32, |N| != 24, |T| != 32, null buffer pointers paired with non-zero length (returning BLOK_ERR_MALFORMED), or any mode OID other than 1.3.6.1.4.1.67975.1.4.1 (returning BLOK_ERR_OID_MISMATCH).</t>
+        <t>Normative 64-bit phase domain constants:</t>
+        <artwork><![CDATA[
+DOM_INIT = 0x424C4F4B5F414541  ("BLOK_AEA")
+DOM_AD   = 0x424C4F4B5F41445F  ("BLOK_AD_")
+DOM_MSG  = 0x424C4F4B5F4D5347  ("BLOK_MSG")
+DOM_TAG  = 0x424C4F4B5F544147  ("BLOK_TAG")
+]]></artwork>
+        <t>Multi-rate 10*1 padding rule for a partial or empty tail of length rem in [0..63] bytes inside a 64-byte block B[0..63]: copy tail[0..rem-1] into B[0..rem-1], set B[rem..63] = 0x00, then compute B[rem] ^= 0x80 and B[63] ^= 0x01. Explicitly:</t>
+        <ul>
+          <li>If rem = 0 (exact 64-byte block boundary): B = 0x80 || 0x00^62 || 0x01.</li>
+          <li>If 1 &lt;= rem &lt;= 62 (partial block): B = tail || 0x80 || 0x00^(62-rem) || 0x01.</li>
+          <li>If rem = 63 (coalesced boundary): B = tail || 0x81 (since 0x80 ^ 0x01 = 0x81).</li>
+        </ul>
+        <t>Exact byte-level processing order for Encryption E(K, N, A, M) -&gt; (C, T) and Decryption D(K, N, A, C, T) -&gt; M or ERROR:</t>
+        <artwork><![CDATA[
+1. INITIALIZATION (72-byte header split into two 64-byte blocks):
+   S[0..15] <- IV[0..15]
+   H0[0..63] = K[0..31] || N[0..23] || LE64(|A|)
+   XOR H0 into S[0..7] (LE64 words); Sponge1024_24(S, DOM_INIT ^ 0)
+   H1[0..63] = LE64(|M|) || 0x80 || 0x00^54 || 0x01
+   XOR H1 into S[0..7]; Sponge1024_24(S, DOM_INIT ^ 1)
+   For j in 0..3: S[8 + j] ^= LE64_INV(K[8*j .. 8*j + 7])
+
+2. ASSOCIATED DATA A (empty, partial, and exact-boundary rules):
+   If |A| == 0:
+      Skip AD loop (|A| = 0 is already bound in H0).
+   Else (|A| > 0):
+      Let q = floor(|A| / 64), rem = |A| mod 64.
+      For i = 0 .. q - 1:
+         XOR A[64*i .. 64*i + 63] into S[0..7]
+         Sponge1024_24(S, DOM_AD ^ i)
+      Build 64-byte padded tail P from A[64*q .. |A|-1] (rem bytes)
+      using the 10*1 rule (if rem == 0: P = 0x80 || 0x00^62 || 0x01).
+      XOR P into S[0..7]
+      Sponge1024_24(S, DOM_AD ^ q)
+
+3. PHASE DOMAIN FLIP:
+   S[15] ^= 0x0000000000000001
+
+4. PAYLOAD ENCRYPTION / DECRYPTION (empty, partial, exact-boundary):
+   If |M| == 0 (or |C| == 0):
+      Emit empty output (|C| = 0 or |M| = 0); skip payload loop.
+   Else (|M| > 0):
+      Let q = floor(|M| / 64), rem = |M| mod 64.
+      For i = 0 .. q - 1:
+         Z[0..63] = RateBytes(S)
+         Enc: C_i[b] = M_i[b] ^ Z[b]; Z[b] = C_i[b]  (b = 0..63)
+         Dec: M_i[b] = C_i[b] ^ Z[b]; Z[b] = C_i[b]  (b = 0..63)
+         Load Z[0..63] into S[0..7] (LE64 words)
+         Sponge1024_24(S, DOM_MSG ^ i)
+      Final block (always executed if |M| > 0, including rem == 0):
+         Z[0..63] = RateBytes(S)
+         For b = 0 .. rem - 1:
+            Enc: C_tail[b] = M_tail[b] ^ Z[b]; Z[b] = C_tail[b]
+            Dec: M_tail[b] = C_tail[b] ^ Z[b]; Z[b] = C_tail[b]
+         In-place 10*1 padding on remaining rate bytes:
+            Z[rem] ^= 0x80
+            Z[63]  ^= 0x01
+            (rem == 63 -> Z[63] ^= 0x81; rem == 0 -> Z[0]^=0x80)
+         Load Z[0..63] into S[0..7]
+         Sponge1024_24(S, DOM_MSG ^ q)
+
+5. FINALIZATION AND TAG EXTRACTION:
+   For j in 0..3: S[8 + j] ^= LE64_INV(K[8*j .. 8*j + 7])
+   Sponge1024_24(S, DOM_TAG)
+   For j in 0..3:
+      T[8*j .. 8*j + 7] = LE64(S[j] ^ ROTL64(S[8 + j], 29))
+
+6. CONSTANT-TIME VERIFICATION (DECRYPTION):
+   Recompute T' identically; compare T and T' via branchless OR.
+   If T != T':
+      MUST zeroize plaintext output buffer in constant time,
+      increment failed-verification counter, return BLOK_ERR_AUTH.
+   Plaintext MUST NOT be released prior to tag verification.
+]]></artwork>
+      </section>
+
+      <section anchor="gap32-mac">
+        <name>GAP32-V5 Keyed-First MAC (OID 1.3.6.1.4.1.67975.1.1.2)</name>
+        <t>GAP32-V5 computes a 128-byte (1024-bit) MAC over length-framed inputs using keyed-first initialization with domain constant dom = 0x47415033325F5635 ("GAP32_V5") injected into capacity words S[12] ^= dom and S[15] ^= ROTL64(dom, 31) ^ GOLDEN, followed by Sponge-1024-24R and optional 64-block constant-time leveling for traffic-analysis resistance.</t>
+      </section>
+
+      <section anchor="nonce-lifecycle">
+        <name>Normative Nonce Management for Distributed and Persistent Systems</name>
+        <t>Blok AEAD v1 is strictly nonce-respecting and is NOT nonce-misuse resistant. Reusing a (K, N) pair leaks the XOR of plaintext prefixes up to the first differing block and undermines authenticity.</t>
+        <ul>
+          <li>Concurrent and Distributed Deployments: Systems encrypting under a shared key across multiple threads, processes, or cluster nodes MUST partition the 192-bit nonce deterministically into non-overlapping subspaces, e.g., N = LE64(node_or_worker_id) || LE64(boot_epoch) || LE64(monotonic_counter). Purely in-memory counters without disjoint node prefixes MUST NOT be shared across concurrent writers.</li>
+          <li>Process Restarts and Crash Recovery: Before encrypting any message under a persistent key, the implementation MUST advance and durably commit (e.g., via fsync or monotonic hardware NVRAM counter) the boot_epoch or reserved counter range. If durable counter state cannot be verified upon restart, the node MUST fail closed and derive or provision a fresh key K'.</li>
+          <li>Backups, VM Snapshots, and Cloning: Restoring a host, container, or database from a backup or VM snapshot can roll back a monotonic counter and cause silent nonce reuse. Upon any backup/snapshot restore, operators MUST rotate to a fresh key K' (or mix fresh hardware entropy via a KDF with a new key identifier) before performing any encryption.</li>
+          <li>Random Nonces: Because |N| = 192 bits, purely random nonces MAY be used ONLY if sourced from an audited OS/hardware CSPRNG and strictly bounded well below the 2^96 birthday threshold (see Section 4.4).</li>
+        </ul>
+      </section>
+
+      <section anchor="op-limits">
+        <name>Cross-Mode Key Separation, Operational Limits, and Fail-Closed Transition</name>
+        <ul>
+          <li>
+            <t>Strict Cross-Mode Key Separation: A raw key K MUST NOT be shared across Blok AEAD v1 (1.3.6.1.4.1.67975.1.4.1), GAP32-V5 MAC (1.3.6.1.4.1.67975.1.1.2), Blok-AEAD-W20-Frame4096 (1.3.6.1.4.1.67975.1.4.2), or unkeyed hashing. If a single master secret is provisioned, distinct domain-separated subkeys binding the target mode OID MUST be derived via a KDF.</t>
+          </li>
+          <li>
+            <t>Conservative Per-Key Operational Limits: Although ideal-permutation sponge bounds scale with capacity c = 512 bits, implementations MUST enforce conservative operational ceilings per key K:</t>
+            <ul>
+              <li>Maximum encrypted messages per key: L_msg = 2^48 messages.</li>
+              <li>Maximum total processed payload bytes per key: L_bytes = 2^50 bytes (1 PiB).</li>
+              <li>Maximum failed tag verifications per key: L_fail = 2^32 decryption failures (or lower policy threshold, e.g., 2^20 in online interactive endpoints).</li>
+            </ul>
+          </li>
+          <li>
+            <t>Mandatory Fail-Closed Behavior and Key Transition: Before encrypting or decrypting, the implementation MUST check whether the operation would exceed L_msg, L_bytes, or L_fail. If any limit is reached or exceeded, the implementation MUST refuse the operation immediately (returning BLOK_ERR_KEY_LIMIT), MUST zeroize the active key material in memory, mark the key context as permanently retired, and require provisioning or deterministic rotation to a replacement key K_next with a distinct key identifier. Verification of archived historical ciphertexts MAY proceed only under a read-only verification policy with a strict failure budget.</t>
+          </li>
+        </ul>
+      </section>
+    </section>
+
+    <section anchor="security">
+      <name>Verification Taxonomy, Cryptanalysis, and Security Considerations</name>
+
+      <section anchor="functional-evidence">
+        <name>Functional Correctness and Interoperability Evidence</name>
+        <t>Functional verification establishes deterministic encoding and cross-platform interoperability only; it does NOT constitute evidence of cryptographic security. Functional checks include: exact 24-round algebraic bijectivity (50/50 random states inverted bit-exactly), permutation KATs (Section 7.1), Blok AEAD v1 positive boundary KATs and negative rejection KATs (Sections 7.2-7.3), and ASan/UBSan-clean strict C11 compilation (-Wall -Wextra -Werror -Wpedantic).</t>
+        <t>Statistical randomness and avalanche checks (e.g., NIST SP 800-22, SAC/BIC) are classified strictly as basic regression and sanity checks and MUST NOT be interpreted as proof of cryptographic strength.</t>
+      </section>
+
+      <section anchor="cryptanalysis">
+        <name>Cryptographic Security Bounds and Concrete Reduced-Round Cryptanalysis</name>
+        <t>Ideal-Permutation Model Scope: Under the ideal-permutation model for a sponge/duplex construction <xref target="SPONGE"/> with capacity c = 512 bits and unique nonces per key, generic distinguishing complexity is bounded by O(2^(c/2)) = O(2^256) classical queries and O(2^(c/3)) quantum collision queries. No formal security proof beyond the ideal-permutation assumption is claimed for the concrete Sponge-1024 instance.</t>
+        <t>Concrete Reduced-Round Findings (reproducible from the public MIT repository, seed 67975):</t>
+        <ul>
+          <li>Quarter-Round Minimum Branch Number (Stage B, Z3 64-bit SMT): Exhaustive analysis identified an exact multi-word cancellation (BN_min = 3) in mix4_biyectivo when input delta_a = delta_b = 0x8000000000000000 (MSB neutralization). Z3 64-bit SMT proved the exact optimal Lipmaa-Moriai differential weight is 14 bits (probability 2^-14).</li>
+          <li>Truncated Differential Chaining (Stage C.1): The BN=3 input yields a 1-round truncated distinguisher (12/16 zero output lanes at R = 1). At R = 2, all 16/16 lanes are active (minimum Hamming weight 499/1024 across all trials).</li>
+          <li>Impossible Differentials (Stage C.2, Miss-in-the-Middle): Exhaustive single-word search across all 256 (in, out) lane pairs finds 256/256 impossible differentials at 1.5 rounds, dropping to 0/256 at 2.0 rounds.</li>
+          <li>Boomerang Quartets (Stage C.2, Real Inverse E^-1, N = 2,000): At R = 1, 189/2,000 exact quartet returns are observed; at R = 2 and R = 3, 0/2,000 returns occur (mean Hamming weight 511.6 bits).</li>
+          <li>Integral Cube (2^12), Rotational, and Linear Probes (Stages C.1/C.2): Zero zero-sum lanes (0/16) at R = 1; rotational Hamming distance matches 50.0% from R = 1; isolated mix4 linear bias drops to the sampling noise floor.</li>
+          <li>Word-Level CP-SAT Bounds (Stage A/B, OR-Tools): Proved minimum 12 active mix4 calls at R = 4 and 24 at R = 8 (OPTIMAL), with 72 active mix4 calls feasible at R = 24.</li>
+        </ul>
+        <t>Explicit Cryptanalytic Caveat: The disappearance of the above 1-round to 2-round empirical distinguishers is a necessary baseline check only and MUST NOT be conflated with an established full-round security margin. Establishing rigorous multi-round differential, linear, rotational-XOR, division-property/integral, and algebraic degree bounds across higher round counts (R = 3..24) remains open work; independent third-party cryptanalysis is explicitly invited.</t>
+      </section>
+
+      <section anchor="side-channel">
+        <name>Implementation Side-Channel Resistance</name>
+        <t>At the algorithmic level, Sponge-1024 is table-free (zero S-boxes, no secret-dependent memory indexing, and no secret-dependent control flow), which facilitates constant-time C11 implementation. However, empirical timing invariance depends on the specific compiler, target ISA (e.g., constant-time 64-bit integer multiplier), and microarchitecture. While preliminary batched Welch t-test measurements (Dudect) on the reference C11 build yielded |t| = 1.208 (&lt; 4.5 threshold), deployment teams MUST validate timing leakage independently on their target isolated bare-metal hardware rather than relying on virtualized or third-party measurements.</t>
+      </section>
+    </section>
+
+    <section anchor="iana">
+      <name>IANA Considerations (PEN 67975 - Versioned OID Subtree)</name>
+      <t>IANA has assigned Private Enterprise Number 67975 to Arroyo Riemann Technologies SpA under iso.org.dod.internet.private.enterprise (1.3.6.1.4.1.67975). This document makes no new IANA allocation requests.</t>
+      <t>To guarantee unambiguous long-term evidence verification across years and protocol upgrades, Revision -02 strictly separates the base permutation identifier from individual versioned cryptographic mode identifiers. Parent arcs .1.1 and .1.4 MUST NOT be used directly as algorithm identifiers in new signed or encrypted envelopes:</t>
+      <table anchor="oid-table">
+        <name>Versioned IANA Enterprise OID Subtree 1.3.6.1.4.1.67975</name>
+        <thead>
+          <tr>
+            <th>OID</th>
+            <th>Category</th>
+            <th>Primitive / Versioned Mode Identifier</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1.3.6.1.4.1.67975.1.1.1</td><td>Permutation</td><td>Sponge-1024-24R (Base Permutation ONLY)</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.1.1.2</td><td>MAC Mode</td><td>GAP32-V5-MAC-v1 (Keyed-First 1024-bit MAC)</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.1.2.1</td><td>Pre-Diffusion</td><td>W20-SL16-v1 Unimodular Linear Layer</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.1.3.1</td><td>Signature</td><td>XMSS-D1024-v1 Stateful Signatures (<xref target="RFC8391"/>)</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.1.4.1</td><td>AEAD Mode</td><td>Blok-AEAD-v1 (MonkeyDuplex, Section 4.1)</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.1.4.2</td><td>AEAD Profile</td><td>Blok-AEAD-W20-Frame4096-v1 (Fixed 4096B OT)</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.1.5.1</td><td>ZK Proof</td><td>Riemann-ZK-v1 (Stern + Sponge-1024-24R)</td></tr>
+          <tr><td>1.3.6.1.4.1.67975.2.1.1</td><td>Audit Format</td><td>ART-ANCI-21663-v1 Linux OT Audit Format</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section anchor="kats">
+      <name>Positive Boundary and Negative Interoperability Test Vectors</name>
+
+      <section anchor="perm-kats">
+        <name>Permutation KATs (OID 1.3.6.1.4.1.67975.1.1.1)</name>
+        <t>Outputs S[0], S[1], S[14], S[15] of Sponge-1024_R(S0 = 0^1024, dom = 0):</t>
+        <artwork><![CDATA[
+R= 1: S[0]=0xe7c704bd6a18942a  S[1]=0xc837e733db8456f4
+      S[14]=0x6190c7de6316980d S[15]=0x2bd237f0922bf961
+R= 2: S[0]=0x8612e40d603e6b4f  S[1]=0x470cfefeb78901e5
+      S[14]=0x07b2221bb0d93ed1 S[15]=0xb79545570fe74231
+R= 4: S[0]=0xfe981a13217a9ac5  S[1]=0x1f1c2cccc07ec854
+      S[14]=0x67940011de91dbd2 S[15]=0xf1ddd557e4db4430
+R=12: S[0]=0xe5b9eaa21696a9c2  S[1]=0xd21f01ce120551f7
+      S[14]=0x71b6e112ac433d2f S[15]=0x89dadd5ab125b5a1
+R=24: S[0]=0x4229aaffef088802  S[1]=0xe1a02e6b7b6a1018
+      S[14]=0x173f9491243a51a7 S[15]=0x1d75b46405f4963e
+]]></artwork>
+      </section>
+
+      <section anchor="pos-aead-kats">
+        <name>Blok AEAD v1 Positive Boundary KATs (OID 1.3.6.1.4.1.67975.1.4.1)</name>
+        <t>Common deterministic inputs: K[i] = i (0x00..0x1f), N[0..22] = 0x20..0x36 with N[23] specified per vector, A[i] = 0xa0 + (i mod 64), M[i] = 0x40 + (i mod 64). Complete ciphertexts C and 32-byte tags T are listed in lowercase hexadecimal:</t>
+        <artwork><![CDATA[
+KAT-AEAD-01 (empty: |A|=0, |M|=0, N[23]=0x37):
+  C = (empty)
+  T = a9b45c91970a6158eb2f9bc95deb51fa
+      146844fb795494e3137c0c1b5d798b57
+
+KAT-AEAD-02 (partial: |A|=17, |M|=31, N[23]=0x38):
+  C = a6e1fa522ceb1b96586e8f2a4b6c9b3c
+      ed5886dc83cfda20c8be219fe372dc
+  T = efffc8d322c824871f4c03b708fdb90a
+      ac0ed2c8eb98b1fd98f10061a7d118b5
+
+KAT-AEAD-03 (coalesced 0x81 edge: |A|=63, |M|=63, N[23]=0x39):
+  C = 996fd3353e8f100117763b926d40f8b9
+      c7fa1c416889ee6d0fc8f8e675b718bd
+      820c6b87c5a9ea00db218aab461d61d9
+      88edb262a7738989833749cd3b8221
+  T = ba86d922e8047c0e18ee1acdd3e3e0ba
+      8b4eb1eed9b8c7bf197bfa3cba26828d
+
+KAT-AEAD-04 (exact 64-byte block: |A|=64, |M|=64, N[23]=0x3a):
+  C = 5e2304a5c19d787fc832c3f5da80ed71
+      88b0863bedac53e033f5d20c215d26d3
+      f02dd6a591a07dacd35b45fc182a9039
+      f0346ebdce2a7d24948b0f0dffb9faba
+  T = 543d8279619475bd15ab460e37eff03e
+      b4500b6bf673def3c4a7420fb133c48b
+
+KAT-AEAD-05 (128-byte multi-block: |A|=128, |M|=128, N[23]=0x3b):
+  C = cf02b3a3cc964be1172f2d73535e4dcf
+      d44b19faba489a7185ca9e803cdbd9a7
+      aa4ebf52e50e167c6af167ee01753985
+      574d04aba0fb562d4fa050aac49229f8
+      52b1f54a931da364771b925c9aaf98a5
+      559fa7164ff0311aedcd4c6fb0c87470
+      b2f066805f32f347cc44e84ddbeeca70
+      4b59671c972851d16daf6d403fe99308
+  T = c66bdfd01209c10e2f4e8cc7e8f44149
+      69f1c48043e4b1cd2e3cf2cb95ca23ba
+]]></artwork>
+      </section>
+
+      <section anchor="neg-aead-kats">
+        <name>Blok AEAD v1 Negative Interoperability KATs (Fail-Closed)</name>
+        <t>Starting from KAT-AEAD-02 (|A|=17, |M|=31), compliant implementations MUST pass all six negative rejection tests and MUST zeroize the plaintext output buffer on every failure:</t>
+        <ul>
+          <li>NEG-KAT-01 (Modified AD): Flip bit 0 of A[0] (A[0] ^= 0x01). Expected result: BLOK_ERR_AUTH (-1), output buffer zeroized.</li>
+          <li>NEG-KAT-02 (Modified Ciphertext): Flip bit 7 of C[30] (C[30] ^= 0x80). Expected result: BLOK_ERR_AUTH (-1), output buffer zeroized.</li>
+          <li>NEG-KAT-03 (Invalid Authentication Tag): Flip bit 0 of T[31] (T[31] ^= 0x01). Expected result: BLOK_ERR_AUTH (-1), output buffer zeroized.</li>
+          <li>NEG-KAT-04 (Malformed Input): Invoke decrypt with nonce_len = 16 (instead of required 24). Expected result: BLOK_ERR_MALFORMED (-2).</li>
+          <li>NEG-KAT-05 (OID / Algorithm Mismatch): Invoke Blok AEAD v1 decrypt with permutation OID 1.3.6.1.4.1.67975.1.1.1 instead of mode OID 1.3.6.1.4.1.67975.1.4.1. Expected result: BLOK_ERR_OID_MISMATCH (-3), output buffer zeroized.</li>
+          <li>NEG-KAT-06 (Operational Key Limit Exceeded): Initialize context with policy max_msgs = 1, encrypt one message (OK), then attempt a second encryption under the same key. Expected result: BLOK_ERR_KEY_LIMIT (-4), key material zeroized and context permanently retired.</li>
+        </ul>
+      </section>
+    </section>
+
+    <section anchor="reproducibility">
+      <name>Reference Implementation and Reproducibility</name>
+      <t>A zero-dependency strict C11 (-Wall -Wextra -Werror -Wpedantic) reference implementation, including ietf/blok_aead_v02_verifier.c covering all positive and negative KATs in Section 7, Dockerfile, 5-Tier Open Cryptanalysis Challenge, and Python Z3/CP-SAT/Stage C scripts are publicly available under the MIT License:</t>
+      <ul>
+        <li>GitHub: <eref target="https://github.com/Arroyo-Riemann-tecnologies/art-riemann-monorepo"/></li>
+        <li>Zenodo Archive: <eref target="https://doi.org/10.5281/zenodo.24571813"/></li>
+        <li>Author ORCID: <eref target="https://orcid.org/0009-0009-1426-094X"/></li>
+      </ul>
+    </section>
+
+    <section anchor="ipr">
+      <name>IPR Disclosure (BCP 79)</name>
+      <t>Arroyo Riemann Technologies SpA holds exclusive license rights over patent filings PCT/CL2026/050192 and INAPI 202601451 / 202601456. An IPR disclosure under BCP 79 (RAND licensing terms) has been filed with the IETF. All reference C11 code, KAT vectors, and cryptanalysis scripts are published under the MIT License with an explicit non-commercial academic and cryptanalytic safe harbor (PATENT_NOTICE.md).</t>
+    </section>
+
+    <section anchor="ack">
+      <name>Acknowledgments</name>
+      <t>The author thanks Thomas Madaras for detailed technical review comments on draft-arroyo-gap32-sponge1024-01 regarding byte-level encoding, distributed nonce lifecycle, operational key limits, negative interoperability vectors, OID separation, and cryptanalytic evidence taxonomy.</t>
+    </section>
+  </middle>
+
+  <back>
+    <references>
+      <name>References</name>
+      <references>
+        <name>Normative References</name>
+        <reference anchor="RFC2119" target="https://www.rfc-editor.org/info/rfc2119">
+          <front>
+            <title>Key words for use in RFCs to Indicate Requirement Levels</title>
+            <author initials="S." surname="Bradner" fullname="S. Bradner"/>
+            <date year="1997" month="March"/>
+          </front>
+          <seriesInfo name="BCP" value="14"/>
+          <seriesInfo name="RFC" value="2119"/>
+        </reference>
+        <reference anchor="RFC8174" target="https://www.rfc-editor.org/info/rfc8174">
+          <front>
+            <title>Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words</title>
+            <author initials="B." surname="Leiba" fullname="B. Leiba"/>
+            <date year="2017" month="May"/>
+          </front>
+          <seriesInfo name="BCP" value="14"/>
+          <seriesInfo name="RFC" value="8174"/>
+        </reference>
+      </references>
+      <references>
+        <name>Informative References</name>
+        <reference anchor="RFC8391" target="https://www.rfc-editor.org/info/rfc8391">
+          <front>
+            <title>XMSS: eXtended Merkle Signature Scheme</title>
+            <author initials="A." surname="Huelsing" fullname="A. Huelsing"/>
+            <author initials="D." surname="Butin" fullname="D. Butin"/>
+            <author initials="S." surname="Gazdag" fullname="S. Gazdag"/>
+            <author initials="J." surname="Rijneveld" fullname="J. Rijneveld"/>
+            <author initials="A." surname="Mohaisen" fullname="A. Mohaisen"/>
+            <date year="2018" month="May"/>
+          </front>
+          <seriesInfo name="RFC" value="8391"/>
+        </reference>
+        <reference anchor="SPONGE" target="https://keccak.team/files/CSF-0.1.pdf">
+          <front>
+            <title>Cryptographic Sponge Functions</title>
+            <author initials="G." surname="Bertoni" fullname="G. Bertoni"/>
+            <author initials="J." surname="Daemen" fullname="J. Daemen"/>
+            <author initials="M." surname="Peeters" fullname="M. Peeters"/>
+            <author initials="G." surname="Van Assche" fullname="G. Van Assche"/>
+            <date year="2011" month="January"/>
+          </front>
+        </reference>
+      </references>
+    </references>
+  </back>
+</rfc>
